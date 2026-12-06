@@ -3,7 +3,7 @@
  * Players becomes one edge per shared Team. No React, no fetch: give it a way to look up
  * Connections and it builds the graph, one Player at a time, in the order they were added.
  */
-import { mass_connection_details } from '../../utils/api.interfaces';
+import { MassConnection } from '../../api/types';
 
 export interface GraphNode {
   id: string;
@@ -36,7 +36,7 @@ export interface NewPlayer {
 }
 
 /** Looks up the Connection between `playerId` and each of `others` (the backend's mass_connection_details). */
-export type FetchConnections = (playerId: string, others: string[]) => Promise<mass_connection_details[]>;
+export type FetchConnections = (playerId: string, others: string[]) => Promise<MassConnection[]>;
 
 export const emptyGraph = (): Graph => ({ nodes: [], links: [], degree: new Map() });
 
@@ -44,7 +44,7 @@ export const emptyGraph = (): Graph => ({ nodes: [], links: [], degree: new Map(
 export const curvature = (timesMet: number): number => (timesMet % 2 === 0 ? 0.2 * timesMet : -0.2 * (timesMet + 1));
 
 /** The graph with `player` added and connected to everyone already in it. Pure. */
-export const addPlayer = (graph: Graph, player: NewPlayer, connections: mass_connection_details[]): Graph => {
+export const addPlayer = (graph: Graph, player: NewPlayer, connections: MassConnection[]): Graph => {
   const id = String(player.player_id);
   if (graph.nodes.some((n) => n.id === id)) return graph;
 

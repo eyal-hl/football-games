@@ -1,0 +1,129 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(18rem, 26rem) 1fr;
+  min-height: calc(100dvh - 4.25rem);
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5) var(--space-6) clamp(var(--space-4), 4vw, var(--space-7));
+  border-right: 1px solid var(--line);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--step-5);
+}
+
+.lede {
+  color: var(--chalk-dim);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-stretch: var(--semi-condensed);
+  font-weight: 700;
+}
+
+.secondary {
+  padding: var(--space-2) var(--space-3);
+  font-weight: 650;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--chalk-dim);
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.secondary:hover {
+  border-color: var(--chalk);
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.links {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links li {
+  display: grid;
+  grid-template-columns: 0.75rem 1fr;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  translate: 0 1px;
+}
+
+.muted {
+  color: var(--chalk-dim);
+}
+
+.career {
+  padding: var(--space-4);
+  background: var(--chalk);
+  border-radius: var(--slot-radius);
+}
+
+/* The page the stickers sit on. */
+.stage {
+  position: relative;
+  min-height: 28rem;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 7.5rem, var(--line) 7.5rem calc(7.5rem + 1px), transparent calc(7.5rem + 1px)),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    var(--turf-deep);
+  overflow: hidden;
+}
+
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--chalk-dim);
+}
+
+.empty p {
+  max-width: 22rem;
+  padding: var(--space-3) var(--space-4);
+  background: var(--turf-deep);
+}
+
+@media (max-width: 52rem) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding-right: clamp(var(--space-4), 4vw, var(--space-7));
+  }
+
+  .stage {
+    min-height: 70dvh;
+  }
+}

@@ -1,0 +1,251 @@
+.page {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 44rem;
+}
+
+.title {
+  font-size: var(--step-5);
+}
+
+.lede {
+  color: var(--chalk-dim);
+  max-width: 34rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-6) var(--space-4);
+  /* room for the search hint, which hangs under the field */
+  padding-bottom: var(--space-4);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.field select {
+  padding: var(--space-3) var(--space-6) var(--space-3) var(--space-3);
+  font-size: var(--step-0);
+  color: var(--chalk);
+  background: var(--turf-deep)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23c9d6cd' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 0.75rem center;
+  border: 1px solid var(--line);
+  border-radius: var(--slot-radius);
+  appearance: none;
+}
+
+.secondary {
+  padding: var(--space-3) var(--space-4);
+  font-weight: 650;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--chalk-dim);
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.secondary:hover {
+  border-color: var(--chalk);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 1.5em;
+  max-width: calc(var(--head) + 5 * var(--cell) + 5 * var(--gap));
+  --head: clamp(5.5rem, 13vw, 8rem);
+  --cell: clamp(5.5rem, 13vw, 8.5rem);
+  --gap: var(--space-2);
+}
+
+.good {
+  color: var(--foil);
+  font-weight: 650;
+}
+
+.bad {
+  color: #ff8a7f;
+  font-weight: 650;
+}
+
+.progress {
+  margin-left: auto;
+  font-stretch: var(--semi-condensed);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk-dim);
+}
+
+.loading {
+  color: var(--chalk-dim);
+}
+
+/* The board keeps readable slots and scrolls sideways on narrow screens. */
+.scroller {
+  overflow-x: auto;
+  padding: var(--space-2) var(--space-1) var(--space-4);
+  margin: 0 calc(-1 * var(--space-1));
+}
+
+.board {
+  --head: clamp(5.5rem, 13vw, 8rem);
+  --cell: clamp(5.5rem, 13vw, 8.5rem);
+  --gap: var(--space-2);
+  display: grid;
+  gap: var(--gap);
+  width: max-content;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--head) repeat(var(--cols), var(--cell));
+  gap: var(--gap);
+}
+
+.head {
+  height: var(--cell);
+}
+
+.row:first-child .head {
+  height: var(--head);
+}
+
+.corner {
+  height: var(--head);
+  padding: var(--space-2);
+  font-size: var(--step--1);
+  font-weight: 650;
+  color: var(--chalk-dim);
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.corner.on {
+  color: var(--ink);
+  background: var(--foil);
+  border-color: var(--foil);
+}
+
+/* An empty album slot: a cut-out with a dashed edge and nothing but how many Players fit. */
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--cell);
+  padding: 6px;
+  color: var(--ink-soft);
+  background: var(--chalk);
+  border: 2px dashed #b9c6bd;
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.slot:hover {
+  border-color: var(--ink-soft);
+}
+
+.slot.on {
+  border: 3px solid var(--foil);
+  box-shadow: 0 0 0 3px rgb(232 185 49 / 0.35);
+}
+
+.slot.complete {
+  border-style: solid;
+  border-color: var(--foil);
+}
+
+.slot.empty {
+  cursor: default;
+  color: var(--ink-soft);
+  background: repeating-linear-gradient(-45deg, #e3e9e2 0 8px, var(--chalk) 8px 16px);
+}
+
+.count {
+  font-size: var(--step--1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tally {
+  position: absolute;
+  right: -6px;
+  top: -8px;
+  z-index: 1;
+  padding: 0 6px;
+  font-size: var(--step--1);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+  background: var(--turf-deep);
+  border-radius: 999px;
+}
+
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.foundList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.reveal {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.reveal h2 {
+  font-size: var(--step-3);
+}
+
+.reveal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: var(--space-5);
+}
+
+.reveal li {
+  padding: 2px 0;
+  break-inside: avoid;
+}

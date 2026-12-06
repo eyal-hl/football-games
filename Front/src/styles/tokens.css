@@ -1,0 +1,41 @@
+/* Design tokens. See Front/DESIGN.md before adding to these. */
+:root {
+  --turf: #0f4d34;
+  --turf-deep: #0b3d29;
+  --line: #2f6b50;
+  --chalk: #f4f6f1;
+  --chalk-dim: #c9d6cd;
+  --ink: #18231d;
+  --ink-soft: #4b5a51;
+  --foil: #e8b931;
+  --card: #e03a2f;
+
+  --font: 'Archivo Variable', system-ui, sans-serif;
+  /* Condensed and heavy: headlines, sticker names, numbers. */
+  --condensed: 62%;
+  --semi-condensed: 80%;
+
+  /* Type scale (1.25, minor third-ish), base 16px */
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: 1.953rem;
+  --step-4: 2.441rem;
+  --step-5: 3.815rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Slots are cut-out squares; stickers have rounded die-cut corners. */
+  --slot-radius: 6px;
+  --sticker-radius: 10px;
+  --sticker-shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 6px 14px -6px rgb(0 0 0 / 0.45);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}

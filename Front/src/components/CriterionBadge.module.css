@@ -1,0 +1,50 @@
+.badge {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2);
+  text-align: center;
+}
+
+.image {
+  width: 54%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.35));
+}
+
+/* Flags are wide; faces are photos. */
+.nationality {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.manager,
+.player {
+  object-fit: cover;
+  object-position: top;
+  border-radius: 50%;
+  border: 2px solid var(--chalk);
+}
+
+.placeholder {
+  width: 50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px dashed var(--line);
+}
+
+.name {
+  font-size: var(--step--1);
+  font-stretch: var(--semi-condensed);
+  font-weight: 700;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

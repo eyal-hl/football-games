@@ -1,0 +1,23 @@
+import { Link, NavLink } from 'react-router-dom';
+import css from './TopBar.module.css';
+
+const TopBar = () => (
+  <header className={css.bar}>
+    <a className="visually-hidden" href="#main">
+      Skip to content
+    </a>
+    <Link to="/" className={css.wordmark}>
+      Football Explorer
+    </Link>
+    <nav aria-label="Games" className={css.nav}>
+      <NavLink to="/grid" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Grid
+      </NavLink>
+      <NavLink to="/connections" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Connections
+      </NavLink>
+    </nav>
+  </header>
+);
+
+export default TopBar;

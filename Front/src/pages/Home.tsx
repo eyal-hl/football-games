@@ -1,0 +1,70 @@
+import { Link } from 'react-router-dom';
+import css from './Home.module.css';
+
+/** A 3 by 3 album page with one sticker in: the Grid in miniature. */
+const MiniAlbum = () => (
+  <div className={css.album} aria-hidden="true">
+    {Array.from({ length: 9 }, (_, i) =>
+      i === 4 ? (
+        <span key={i} className={css.miniSticker}>
+          <span />
+        </span>
+      ) : (
+        <span key={i} className={css.miniSlot} />
+      )
+    )}
+  </div>
+);
+
+/** Three players joined in club colours: Connections in miniature. */
+const MiniGraph = () => (
+  <svg className={css.graph} viewBox="0 0 240 150" aria-hidden="true">
+    <path d="M50 105 Q 120 40 190 100" stroke="#E8B931" strokeWidth="3" fill="none" />
+    <path d="M50 105 Q 85 140 120 40" stroke="#7FC8F8" strokeWidth="3" fill="none" />
+    <path d="M120 40 L 190 100" stroke="#FF8A7F" strokeWidth="3" fill="none" />
+    <path d="M120 40 Q 165 55 190 100" stroke="#9BE3A6" strokeWidth="3" fill="none" />
+    {[
+      [50, 105],
+      [120, 40],
+      [190, 100],
+    ].map(([x, y]) => (
+      <g key={`${x}-${y}`}>
+        <circle cx={x} cy={y} r="17" fill="#F4F6F1" />
+        <circle cx={x} cy={y} r="13" fill="#C9D6CD" />
+      </g>
+    ))}
+  </svg>
+);
+
+const Home = () => (
+  <div className={css.page}>
+    <section className={css.hero}>
+      <h1 className={css.headline}>Who played where, and with whom?</h1>
+      <p className={css.lede}>
+        Two games built on every squad, season by season, from Transfermarkt. Test what you know about who was in
+        which dressing room.
+      </p>
+    </section>
+
+    <section className={css.games} aria-label="Games">
+      <Link to="/grid" className={css.game}>
+        <MiniAlbum />
+        <div className={css.text}>
+          <h2>Grid</h2>
+          <p>Fill an album page. Every slot wants a player who fits its row and its column: a club, a league, a country, a trophy.</p>
+          <span className={css.cta}>Play the grid</span>
+        </div>
+      </Link>
+      <Link to="/connections" className={css.game}>
+        <MiniGraph />
+        <div className={css.text}>
+          <h2>Connections</h2>
+          <p>Put players on a page and see every club where any two of them shared a squad.</p>
+          <span className={css.cta}>Explore connections</span>
+        </div>
+      </Link>
+    </section>
+  </div>
+);
+
+export default Home;

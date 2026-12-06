@@ -3,14 +3,13 @@
  * Pure: no React, no fetch. What a Cell shows is derived from these, so a guess made
  * before the Answers arrive still counts once they do.
  */
-import { playerSchema } from '../../utils/api.interfaces';
-import { Criterion } from '../../utils/interfaces';
+import { Criterion, Player } from '../../api/types';
 
 /** `${row}-${col}`, or 'all' for a guess aimed at the whole board. */
 export type Target = string;
 
 export interface Guess {
-  player: playerSchema;
+  player: Player;
   target: Target;
 }
 
@@ -48,13 +47,13 @@ export const newBoard = (pool: Criterion[], rowCount: number, colCount: number, 
 
 export const withAnswers = (board: Board, answers: number[][][]): Board => ({ ...board, answers });
 
-export const guess = (board: Board, player: playerSchema, target: Target): Board => ({
+export const guess = (board: Board, player: Player, target: Target): Board => ({
   ...board,
   guesses: [...board.guesses, { player, target }],
 });
 
 /** Players correctly guessed for a Cell, oldest first, each counted once. */
-export const found = (board: Board, row: number, col: number): playerSchema[] => {
+export const found = (board: Board, row: number, col: number): Player[] => {
   const answers = board.answers?.[row]?.[col];
   if (!answers) return [];
   const key = cellKey(row, col);
@@ -69,3 +68,22 @@ export const isComplete = (board: Board, row: number, col: number): boolean => {
   const answers = board.answers?.[row]?.[col];
   return !!answers && answers.length > 0 && found(board, row, col).length === answers.length;
 };
+
+/** Every Cell as [row, col]. */
+export const cells = (board: Board): [number, number][] =>
+  board.rows.flatMap((_, r) => board.cols.map((_, c) => [r, c] as [number, number]));
+
+/** Cells where the Player became found between `before` and `after` (i.e. by the latest guess). */
+export const newlyFound = (before: Board, after: Board, playerId: number): [number, number][] =>
+  cells(after).filter(
+    ([r, c]) =>
+      found(after, r, c).some((p) => p.player_id === playerId) &&
+      !found(before, r, c).some((p) => p.player_id === playerId)
+  );
+
+/** How many Cells have at least one Player found. */
+export const filledCount = (board: Board): number => cells(board).filter(([r, c]) => found(board, r, c).length > 0).length;
+
+/** How many Cells at least one Player fits (the Cells that can be filled at all). */
+export const fillableCount = (board: Board): number =>
+  cells(board).filter(([r, c]) => (board.answers?.[r]?.[c]?.length ?? 0) > 0).length;

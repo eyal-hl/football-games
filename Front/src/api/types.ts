@@ -1,36 +1,28 @@
-export interface teamSchema {
-  name: string;
-  league_id: string;
-  ref: string;
-  team_id: string;
-  img_ref: string;
-}
+/** Shapes the backend returns. Names follow CONTEXT.md. */
 
-export interface leagueSchema {
-  league_id: string;
-  name: string;
-  img_ref: string;
-}
-
-export interface playerSchema {
+export interface Player {
   player_id: number;
   name: string;
   name_unaccented: string;
-  birth_date: string;
+  /** YYYY-MM-DD, or null when Transfermarkt doesn't know it. */
+  birth_date: string | null;
   img_ref: string;
 }
 
-export interface connection_details {
+/** One shared Team between two Players, and the Seasons they were in its Squad together. */
+export interface Connection {
   team_name: string;
+  /** e.g. "2013-2016" */
   years: string;
 }
 
-export interface mass_connection_details {
+export interface MassConnection {
   player_id: number;
-  connections: connection_details[];
+  connections: Connection[];
 }
 
-export interface playerTeamHistory {
+/** One stretch of a Player's career at one Team (and League). */
+export interface HistoryEntry {
   player_id: string;
   team_id: string;
   team: string;
@@ -40,4 +32,16 @@ export interface playerTeamHistory {
   league_id: string | null;
   league: string | null;
   league_img: string | null;
+}
+
+/** How a Preset names a Criterion. The backend turns these into full Criteria. */
+export interface CriterionRef {
+  type: 'nationality' | 'team' | 'league' | 'title' | 'manager' | 'player';
+  code: string;
+}
+
+/** A Grid Game Criterion, ready to display (see CONTEXT.md). Served by GET /games/grid/criteria. */
+export interface Criterion extends CriterionRef {
+  name: string;
+  image: string | null;
 }

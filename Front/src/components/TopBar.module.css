@@ -1,0 +1,36 @@
+.bar {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  padding: var(--space-4) clamp(var(--space-4), 4vw, var(--space-7));
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark {
+  font-size: var(--step-2);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.nav {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.nav a {
+  color: var(--chalk-dim);
+  text-decoration: none;
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
+}
+
+.nav a:hover {
+  color: var(--chalk);
+}
+
+.nav a.active {
+  color: var(--chalk);
+  border-bottom-color: var(--foil);
+}

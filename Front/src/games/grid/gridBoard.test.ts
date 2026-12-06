@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cellKey, found, guess, isComplete, newBoard, withAnswers } from './gridBoard';
-import { Criterion } from '../../utils/interfaces';
+import { cellKey, fillableCount, filledCount, found, guess, isComplete, newBoard, newlyFound, withAnswers } from './gridBoard';
+import { Criterion } from '../../api/types';
 
 const criterion = (type: Criterion['type'], code: string): Criterion => ({ type, code, name: code, image: null });
 const player = (id: number) => ({
@@ -70,5 +70,27 @@ describe('guesses', () => {
 
   it('a Cell with no Answers is never complete', () => {
     expect(isComplete(board, 1, 0)).toBe(false);
+  });
+});
+
+describe('progress', () => {
+  const board = withAnswers(newBoard(pool, 2, 2, firstPick), [
+    [[1, 2], [2]],
+    [[], [3]],
+  ]);
+
+  it('reports the Cells a guess filled, and only new ones', () => {
+    const once = guess(board, player(2), 'all');
+    expect(newlyFound(board, once, 2)).toEqual([
+      [0, 0],
+      [0, 1],
+    ]);
+    const twice = guess(once, player(2), '0-0');
+    expect(newlyFound(once, twice, 2)).toEqual([]);
+  });
+
+  it('counts filled and fillable Cells', () => {
+    expect(fillableCount(board)).toBe(3);
+    expect(filledCount(guess(board, player(3), '1-1'))).toBe(1);
   });
 });

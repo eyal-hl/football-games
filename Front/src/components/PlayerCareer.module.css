@@ -1,0 +1,76 @@
+.career {
+  display: grid;
+  gap: var(--space-4);
+  color: var(--ink);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.face {
+  width: 4rem;
+  height: 4rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: var(--sticker-radius);
+  border: 3px solid #fff;
+  box-shadow: var(--sticker-shadow);
+  rotate: -2deg;
+}
+
+.title {
+  font-size: var(--step-3);
+}
+
+.note {
+  color: var(--ink-soft);
+}
+
+/* A career is a sequence, so it is an ordered list, newest first as the backend gives it. */
+.clubs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+}
+
+.club {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr auto;
+  grid-template-areas:
+    'crest team years'
+    'crest league years';
+  column-gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid #dde4de;
+}
+
+.crest {
+  grid-area: crest;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.team {
+  grid-area: team;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.league {
+  grid-area: league;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.years {
+  grid-area: years;
+  font-stretch: var(--semi-condensed);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
