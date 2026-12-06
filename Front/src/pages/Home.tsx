@@ -36,12 +36,26 @@ const MiniGraph = () => (
   </svg>
 );
 
+/** Stickers in a row, joined hand to hand: Chain in miniature. */
+const MiniChain = () => (
+  <svg className={css.graph} viewBox="0 0 240 150" aria-hidden="true">
+    <path d="M40 75 H 200" stroke="#E8B931" strokeWidth="3" strokeDasharray="0" fill="none" />
+    {[40, 93, 147].map((x) => (
+      <g key={x}>
+        <rect x={x - 18} y="52" width="36" height="46" rx="3" fill="#F4F6F1" />
+        <circle cx={x} cy="70" r="9" fill="#C9D6CD" />
+      </g>
+    ))}
+    <rect x="182" y="52" width="36" height="46" rx="3" fill="none" stroke="#C9D6CD" strokeWidth="2" strokeDasharray="5 4" />
+  </svg>
+);
+
 const Home = () => (
   <div className={css.page}>
     <section className={css.hero}>
       <h1 className={css.headline}>Who played where, and with whom?</h1>
       <p className={css.lede}>
-        Two games built on every squad, season by season, from Transfermarkt. Test what you know about who was in
+        Three games built on every squad, season by season, from Transfermarkt. Test what you know about who was in
         which dressing room.
       </p>
     </section>
@@ -61,6 +75,14 @@ const Home = () => (
           <h2>Connections</h2>
           <p>Put players on a page and see every club where any two of them shared a squad.</p>
           <span className={css.cta}>Explore connections</span>
+        </div>
+      </Link>
+      <Link to="/chain" className={css.game}>
+        <MiniChain />
+        <div className={css.text}>
+          <h2>Chain</h2>
+          <p>Get from one player to another through teammates, one handshake at a time, then see the shortest way.</p>
+          <span className={css.cta}>Play the chain</span>
         </div>
       </Link>
     </section>

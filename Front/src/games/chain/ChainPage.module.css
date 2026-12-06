@@ -1,0 +1,203 @@
+.page {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 46rem;
+  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
+}
+
+.intro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--step-5);
+}
+
+.lede {
+  color: var(--chalk-dim);
+  max-width: 34rem;
+}
+
+/* The round: two stickers facing each other. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.end {
+  flex: none;
+}
+
+.to {
+  font-size: var(--step-3);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  color: var(--chalk-dim);
+}
+
+.pairActions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.custom summary {
+  cursor: pointer;
+  color: var(--chalk-dim);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.customBody {
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-3) 0 var(--space-5);
+}
+
+/* A chain is a sequence, so its handshakes are numbered. */
+.chain {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1.5rem 4.5rem 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.step {
+  font-size: var(--step-1);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk-dim);
+  text-align: right;
+}
+
+.rowText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowName {
+  font-size: var(--step-2);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.via {
+  color: var(--chalk-dim);
+}
+
+.next {
+  align-items: start;
+  padding-bottom: var(--space-5);
+}
+
+.emptySlot {
+  width: 4.5rem;
+  height: 5.75rem;
+  background: var(--chalk);
+  border: 2px dashed #b9c6bd;
+  border-radius: var(--slot-radius);
+}
+
+.noteBox {
+  min-height: 1.5em;
+}
+
+.good {
+  color: var(--foil);
+  font-weight: 650;
+}
+
+.bad {
+  color: #ff8a7f;
+  font-weight: 650;
+}
+
+.plain {
+  color: var(--chalk);
+}
+
+.muted {
+  color: var(--chalk-dim);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.secondary {
+  padding: var(--space-2) var(--space-4);
+  font-weight: 650;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--chalk-dim);
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--chalk);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.primary {
+  justify-self: start;
+  padding: var(--space-3) var(--space-5);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--foil);
+  border: 0;
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.primary:hover:not(:disabled) {
+  background: #f3cd57;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.answer {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.answerTitle {
+  font-size: var(--step-3);
+}
+
+@media (max-width: 40rem) {
+  .pairActions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .row {
+    grid-template-columns: 1.25rem 3.5rem 1fr;
+    gap: var(--space-3);
+  }
+}

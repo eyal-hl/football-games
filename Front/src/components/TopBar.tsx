@@ -16,6 +16,9 @@ const TopBar = () => (
       <NavLink to="/connections" className={({ isActive }) => (isActive ? css.active : undefined)}>
         Connections
       </NavLink>
+      <NavLink to="/chain" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Chain
+      </NavLink>
     </nav>
   </header>
 );

@@ -3,6 +3,7 @@ import TopBar from './components/TopBar';
 import Home from './pages/Home';
 import GridPage from './games/grid/GridPage';
 import ConnectionsPage from './games/connections/ConnectionsPage';
+import ChainPage from './games/chain/ChainPage';
 
 const App = () => (
   <BrowserRouter>
@@ -12,6 +13,7 @@ const App = () => (
         <Route path="/" element={<Home />} />
         <Route path="/grid" element={<GridPage />} />
         <Route path="/connections" element={<ConnectionsPage />} />
+        <Route path="/chain" element={<ChainPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

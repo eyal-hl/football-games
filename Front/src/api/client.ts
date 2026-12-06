@@ -1,5 +1,5 @@
 /** Every call the frontend makes to the backend. Components never call fetch themselves. */
-import { Criterion, CriterionRef, HistoryEntry, MassConnection, Player } from './types';
+import { Connection, Criterion, CriterionRef, HistoryEntry, MassConnection, Player } from './types';
 
 /** The backend in development; the same origin in production, where the backend serves this app. */
 export const API_BASE = import.meta.env.MODE === 'development' ? 'http://localhost:80' : '';
@@ -44,3 +44,11 @@ export const fetchConnections = (playerId: string, others: string[]) =>
 
 export const fetchHistory = (playerId: string | number) =>
   get<HistoryEntry[]>(`/player_teams/team_history/${playerId}`);
+
+/** The Teams two Players shared, with the Seasons; empty if they never shared a Squad. */
+export const fetchConnection = (a: number, b: number) =>
+  get<Connection[]>('/games/connect_players/connection_details', { player1: String(a), player2: String(b) });
+
+/** The shortest chain of Teammates from `a` to `b`, both included; empty if there is none. */
+export const fetchPath = (a: number, b: number) =>
+  get<Player[]>('/games/connect_players/path', { player1: String(a), player2: String(b) });
