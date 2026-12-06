@@ -21,6 +21,7 @@ from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
 from models.special_team import SpecialTeamModel
 from models.specials import SpecialsModel
+from models.team_season import TeamSeasonModel
 from models.teams import TeamModel
 from services.teammates import teammates_of
 
@@ -111,8 +112,11 @@ def _satisfying(ref: Ref) -> Select:
         case "team":
             return select(pt.player_id).where(pt.team_id == code)
         case "league":
-            return (select(pt.player_id).join(TeamModel, TeamModel.team_id == pt.team_id)
-                    .where(TeamModel.league_id == code))
+            # The League the Team was in that Season, not the one it is in today.
+            return (select(pt.player_id)
+                    .join(TeamSeasonModel, and_(TeamSeasonModel.team_id == pt.team_id,
+                                                TeamSeasonModel.year == pt.year))
+                    .where(TeamSeasonModel.league_id == code))
         case "title" | "manager":
             return (select(pt.player_id)
                     .join(SpecialTeamModel, and_(SpecialTeamModel.team_id == pt.team_id,
@@ -156,5 +160,10 @@ async def _lookup(session: AsyncSession, refs: List[Ref]) -> Dict[Ref, Criterion
 
 
 def _resize(url: Optional[str], size: str) -> Optional[str]:
-    """Transfermarkt serves logos and portraits in several sizes; the Grid shows the big one."""
-    return url.replace(size, "big") if url else url
+    """Transfermarkt serves logos and portraits in several sizes; the Grid shows the big one.
+    Newer team logos (img.a.transfermarkt.technology) use /small/ instead of /tiny/."""
+    if not url:
+        return url
+    for smaller in (f"/{size}/", "/small/"):
+        url = url.replace(smaller, "/big/")
+    return url

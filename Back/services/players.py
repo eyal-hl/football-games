@@ -1,11 +1,11 @@
 from typing import List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from unidecode import unidecode
 
 from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
-from models.teams import TeamModel
+from models.team_season import TeamSeasonModel
 from schemas.players import PlayerSchema, PlayersSlimSchema
 from services.base import BaseDataManager
 
@@ -46,8 +46,9 @@ class PlayerDataManager(BaseDataManager):
         schemas: List[PlayersSlimSchema] = list()
         stmt = (select(PlayerModel)
                 .join(PlayerTeamModel, onclause=PlayerModel.player_id == PlayerTeamModel.player_id)
-                .join(TeamModel, onclause=PlayerTeamModel.team_id == TeamModel.team_id)
-                .where(TeamModel.league_id == league_id, PlayerTeamModel.year == year)).distinct()
+                .join(TeamSeasonModel, onclause=and_(TeamSeasonModel.team_id == PlayerTeamModel.team_id,
+                                                     TeamSeasonModel.year == PlayerTeamModel.year))
+                .where(TeamSeasonModel.league_id == league_id, PlayerTeamModel.year == year)).distinct()
         for model in await self.get_all(stmt):
             schemas += [PlayersSlimSchema(**model.to_dict())]
         return schemas

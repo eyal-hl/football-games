@@ -35,6 +35,17 @@ async def test_league_counts_every_team_in_it(session):
     assert await answers(session, ("league", "l1"), ("nationality", "Brazil")) == {5}
 
 
+async def test_league_uses_the_league_the_team_was_in_that_season(session):
+    # B was in l1 in 2012 (Players 3, 4) and in l2 in 2015 (Players 1, 6).
+    assert await answers(session, ("league", "l2"), ("team", "b")) == {1, 6}
+    assert await answers(session, ("league", "l2"), ("nationality", "Spain")) == set()
+
+
+async def test_a_season_outside_every_scraped_league_counts_for_no_league(session):
+    # E 2016 (Players 2 and 3) belongs to no League; neither Player was ever in l2.
+    assert await answers(session, ("league", "l2"), ("team", "e")) == set()
+
+
 async def test_order_of_criteria_does_not_matter(session):
     assert await answers(session, ("player", "5"), ("manager", "boss")) == {4}
     assert await answers(session, ("manager", "boss"), ("player", "5")) == {4}

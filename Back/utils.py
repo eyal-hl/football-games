@@ -22,16 +22,14 @@ def format_number_ranges(numbers):
     return ', '.join(ranges)
 
 
-# takes a list of objects that have team_id and year, and returns it grouped by team_id and with years property
-# that is all the years formatted to be more readable
+# Groups rows that have team_id and year (and optionally player_id, league_id) into one row per
+# (team, player, League), with a readable `years` property such as "2010-2012, 2015".
 def format_team_years(player_data, ascend=False):
     formatted_teams = {}
     for playing_year in player_data:
-        key = playing_year['team_id'] + (str(playing_year['player_id']) if 'player_id' in playing_year.keys() else '')
+        key = (playing_year['team_id'], playing_year.get('player_id'), playing_year.get('league_id'))
         if key not in formatted_teams.keys():
-            formatted_teams[key] = {'base': playing_year,
-                                    'years': [playing_year['year']],
-                                    'players': []}
+            formatted_teams[key] = {'base': playing_year, 'years': [playing_year['year']]}
         else:
             formatted_teams[key]['years'].append(playing_year['year'])
 

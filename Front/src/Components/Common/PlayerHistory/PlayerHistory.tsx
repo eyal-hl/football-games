@@ -40,15 +40,17 @@ const PlayerHistory = ({ player_id, open, onClose }: PlayerHistoryProps) => {
             </thead>
             <tbody>
               {playerHistory.map((history) => (
-                <tr key={history.team_id} className={style.TeamRow}>
+                <tr key={`${history.team_id}-${history.league_id}`} className={style.TeamRow}>
                   <td>
-                    <Tooltip title={history.league}>
-                      <img src={history.league_img} />
-                    </Tooltip>
+                    {history.league_img && (
+                      <Tooltip title={history.league}>
+                        <img src={history.league_img} />
+                      </Tooltip>
+                    )}
                   </td>
                   <td>
                     <Tooltip title={history.team}>
-                      <img src={history.team_img.replace('tiny', 'big')} />
+                      <img src={history.team_img.replace('/tiny/', '/big/').replace('/small/', '/big/')} />
                     </Tooltip>
                   </td>
                   <td>{history.years}</td>

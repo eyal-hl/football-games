@@ -32,10 +32,10 @@ class CombinedPlayerTeamSchema(BaseModel):
     age_at_club: Optional[int]
     position: Optional[str]
     birth_date: Optional[date]
-    league: str
+    league: Optional[str]
     player_id: int
     team_id: str
-    league_id: str
+    league_id: Optional[str]
 
 class PlayerTeamHistorySchema(BaseModel):
     player_id: int
@@ -43,6 +43,6 @@ class PlayerTeamHistorySchema(BaseModel):
     team: str
     team_img: str
     years: str
-    league_id: str
-    league: str
-    league_img: str
+    league_id: Optional[str]
+    league: Optional[str]
+    league_img: Optional[str]

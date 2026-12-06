@@ -8,6 +8,7 @@ from schemas.player_team import PlayerTeamHistorySchema, PlayerTeamSchema, Combi
 from models.players import PlayerModel
 from models.teams import TeamModel
 from models.leagues import LeagueModel
+from models.team_season import TeamSeasonModel
 from services.base import BaseDataManager
 from datetime import date
 from utils import format_team_years
@@ -65,7 +66,7 @@ class PlayerTeamDataManager(BaseDataManager):
             conditions.append(LeagueModel.name.ilike('%' + league + "%"))
 
         if league_id:
-            conditions.append(TeamModel.league_id.ilike('%' + league_id + "%"))
+            conditions.append(TeamSeasonModel.league_id.ilike('%' + league_id + "%"))
 
         # Build the final where clause
 
@@ -84,7 +85,9 @@ class PlayerTeamDataManager(BaseDataManager):
             select(PlayerTeamModel, PlayerModel, TeamModel, LeagueModel)
             .join(PlayerModel, onclause=PlayerTeamModel.player_id == PlayerModel.player_id)
             .join(TeamModel, onclause=PlayerTeamModel.team_id == TeamModel.team_id)
-            .join(LeagueModel, onclause=TeamModel.league_id == LeagueModel.league_id)
+            .outerjoin(TeamSeasonModel, onclause=and_(TeamSeasonModel.team_id == PlayerTeamModel.team_id,
+                                                      TeamSeasonModel.year == PlayerTeamModel.year))
+            .outerjoin(LeagueModel, onclause=TeamSeasonModel.league_id == LeagueModel.league_id)
             .where(where_clause)
             .order_by(desc(PlayerTeamModel.year), asc(PlayerTeamModel.player_number))
             .limit(100)
@@ -94,7 +97,7 @@ class PlayerTeamDataManager(BaseDataManager):
             playerTeam: dict = row[0].to_dict()
             player: dict = row[1].to_dict()
             team: dict = row[2].to_dict()
-            league: dict = row[3].to_dict()
+            league = row[3]
             combined = {'player_id': playerTeam['player_id'], 'team_id': playerTeam['team_id'],
                         'year': playerTeam['year'],
                         'player_number': playerTeam['player_number'],
@@ -102,8 +105,8 @@ class PlayerTeamDataManager(BaseDataManager):
                         'name': player['name'], 'nationality': player['nationality'],
                         'team': team['name'],
                         'birth_date': player['birth_date'],
-                        'league_id': team['league_id'],
-                        'league': league['name']}
+                        'league_id': league.league_id if league else None,
+                        'league': league.name if league else None}
             combined_list.append(combined)
         formatted = format_team_years(combined_list)
         for combined in formatted:
@@ -115,8 +118,11 @@ class PlayerTeamDataManager(BaseDataManager):
         stmt = (
             select(PlayerTeamModel, TeamModel, LeagueModel)
             .join(TeamModel, onclause=PlayerTeamModel.team_id == TeamModel.team_id)
-            .join(LeagueModel, onclause=TeamModel.league_id == LeagueModel.league_id)
+            .outerjoin(TeamSeasonModel, onclause=and_(TeamSeasonModel.team_id == PlayerTeamModel.team_id,
+                                                      TeamSeasonModel.year == PlayerTeamModel.year))
+            .outerjoin(LeagueModel, onclause=TeamSeasonModel.league_id == LeagueModel.league_id)
             .where(PlayerTeamModel.player_id == player_id)
+            .order_by(PlayerTeamModel.year)
         )
         combined_list = []
         schemas = []
@@ -124,11 +130,13 @@ class PlayerTeamDataManager(BaseDataManager):
         for row in result.fetchall():
             playerTeam: dict = row[0].to_dict()
             team: dict = row[1].to_dict()
-            league: dict = row[2].to_dict()
+            league = row[2]
             combined = {'player_id': player_id, 'team_id': playerTeam['team_id'],
                         'team': team['name'], 'team_img': team['img_ref'],
-                        'year': playerTeam['year'], 'league_id': team['league_id'],
-                        'league': league['name'], 'league_img': league['img_ref']}
+                        'year': playerTeam['year'],
+                        'league_id': league.league_id if league else None,
+                        'league': league.name if league else None,
+                        'league_img': league.img_ref if league else None}
             combined_list.append(combined)
         formatted = format_team_years(combined_list)
         for combined in formatted:

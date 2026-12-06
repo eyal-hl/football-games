@@ -6,6 +6,9 @@ Squads (Team, Season: Players):
     C 2014: 6, 5        E 2016: 2, 3
 
 Shortest Path 1 -> 5 is 1-6-5. Without Team C or Player 6 it is 1-2-3-4-5.
+
+Leagues per Team-Season: every Squad above is in League l1, except B 2015 (League l2,
+B was relegated) and E 2016 (in no scraped League).
 """
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -17,6 +20,7 @@ from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
 from models.special_team import SpecialTeamModel
 from models.specials import SpecialsModel
+from models.team_season import TeamSeasonModel
 from models.teams import TeamModel
 
 SQUADS = {
@@ -40,6 +44,7 @@ async def session():
     factory = async_sessionmaker(bind=engine, expire_on_commit=False)
     async with factory() as s:
         s.add(LeagueModel(league_id="l1", name="League One", img_ref="https://x/tiny/l1.png"))
+        s.add(LeagueModel(league_id="l2", name="League Two", img_ref=""))
         for t in "abcde":
             s.add(TeamModel(team_id=t, name=f"Team {t.upper()}", league_id="l1", ref="", img_ref=""))
         for pid, nat in NATIONALITY.items():
@@ -49,6 +54,10 @@ async def session():
             for pid in players:
                 s.add(PlayerTeamModel(player_id=pid, team_id=team, year=season, player_number=None,
                                       age_at_club=None, position=None))
+        for (team, season) in SQUADS:
+            league = {("b", 2015): "l2", ("e", 2016): None}.get((team, season), "l1")
+            if league:
+                s.add(TeamSeasonModel(team_id=team, year=season, league_id=league))
         s.add(SpecialsModel(special_id="boss", name="The Boss", ref="", img_ref="", type="manager"))
         s.add(SpecialTeamModel(special_id="boss", team_id="b", year=2012))
         s.add(SpecialsModel(special_id="cup", name="The Cup", ref="", img_ref="cup.png", type="cup_winner"))

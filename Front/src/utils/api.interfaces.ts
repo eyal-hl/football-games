@@ -36,7 +36,8 @@ export interface playerTeamHistory {
   team: string;
   team_img: string;
   years: string;
-  league_id: string;
-  league: string;
-  league_img: string;
+  /** null when that Season's League wasn't scraped. */
+  league_id: string | null;
+  league: string | null;
+  league_img: string | null;
 }
