@@ -1,30 +1,42 @@
-from sqlalchemy.orm import Session
-from fastapi import APIRouter, Depends, HTTPException
-from backend.session import create_session
-from services.games.grid import GridService
-from schemas.players import PlayersSlimSchema
 from typing import List
-from const import POSSIBLE_GRID_TYPES
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.session import create_session
+from schemas.players import PlayersSlimSchema
+from services import criteria
 
 router = APIRouter(prefix="/grid")
 
 
-@router.get("/all_answers", response_model=List[PlayersSlimSchema])
-async def get_all_answers(type1:str, value1:str, type2:str, value2:str,
-                          session: Session = Depends(create_session)):
-    if type1 not in POSSIBLE_GRID_TYPES or type2 not in POSSIBLE_GRID_TYPES:
-        raise HTTPException(status_code=400, detail="Type not found")
-    if type1 == type2 == "nationality":
-        raise HTTPException(status_code=400, detail="Player cant have 2 nationalities")
+@router.get("/criteria", response_model=List[criteria.Criterion])
+async def get_criteria(ref: List[str] = Query(default=[], description="Repeat for each 'kind:code', e.g. ref=team:real_madrid"),
+                       session: AsyncSession = Depends(create_session)):
+    """Displayable Criteria for the given references, in order. With no `ref`, every Criterion except Players."""
+    if not ref:
+        return await criteria.catalogue(session)
+    try:
+        return await criteria.resolve(session, [criteria.parse_ref(r) for r in ref])
+    except criteria.InvalidCriterion as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-        return []
-    return await GridService(session).all_answers(type1=type1, value1=value1, type2=type2, value2=value2)
+
+@router.get("/all_answers", response_model=List[PlayersSlimSchema])
+async def get_all_answers(type1: str, value1: str, type2: str, value2: str,
+                          session: AsyncSession = Depends(create_session)):
+    """Every Answer for the Cell where Criterion (type1, value1) meets (type2, value2)."""
+    try:
+        players = await criteria.answers(session, (type1, value1), (type2, value2))
+    except criteria.InvalidCriterion as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return [PlayersSlimSchema(**p.to_dict()) for p in players]
 
 
 @router.get("/is_currect", response_model=bool)
-async def get_is_currect(player_id: int,type1:str, value1:str, type2:str, value2:str,
-                         session: Session = Depends(create_session)):
-    if player_id is None:
-        raise HTTPException(status_code=400, detail="No player_id")
-    a = await GridService(session).all_answers(type1=type1, value1=value1, type2=type2, value2=value2)
-    return player_id in list(map(lambda player: player.__dict__['player_id'], a))
+async def get_is_currect(player_id: int, type1: str, value1: str, type2: str, value2: str,
+                         session: AsyncSession = Depends(create_session)):
+    try:
+        return await criteria.is_answer(session, player_id, (type1, value1), (type2, value2))
+    except criteria.InvalidCriterion as e:
+        raise HTTPException(status_code=400, detail=str(e))

@@ -23,6 +23,9 @@ sql_commands = {
             FOREIGN KEY (team_id) REFERENCES teams(team_id)
         );
     """,
+    "create_player_team_index": """
+        CREATE INDEX IF NOT EXISTS playerTeam_team_year ON playerTeam (team_id, year);
+    """,
     "create_specials_table": """
         CREATE TABLE IF NOT EXISTS specials (
             name TEXT UNIQUE,

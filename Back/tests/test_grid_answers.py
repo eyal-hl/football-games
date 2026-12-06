@@ -1,29 +1,50 @@
-"""Grid Answers for Criteria that involve another Player (the Teammates rule)."""
-from services.games.grid import GridDataManager
+"""Grid Answers: Players who satisfy both Criteria of a Cell (see the world in conftest.py)."""
+import pytest
+
+from services import criteria
 
 
-async def answers(session, type1, value1, type2, value2):
-    result = await GridDataManager(session).all_answers(type1=type1, value1=value1, type2=type2, value2=value2)
-    return {p.player_id for p in result}
+async def answers(session, a, b):
+    return {p.player_id for p in await criteria.answers(session, a, b)}
 
 
 async def test_nationality_and_player_excludes_that_player(session):
-    assert await answers(session, "nationality", "Argentina", "player", "1") == {2, 6}
+    assert await answers(session, ("nationality", "Argentina"), ("player", "1")) == {2, 6}
 
 
 async def test_player_and_player_means_teammates_of_both(session):
-    assert await answers(session, "player", "2", "player", "4") == {3}
+    assert await answers(session, ("player", "2"), ("player", "4")) == {3}
 
 
 async def test_team_and_player_can_be_met_in_different_seasons(session):
     # Player 1 played for B in 2015 but was a teammate of 2 at A in 2010.
-    assert await answers(session, "team", "b", "player", "2") == {1, 3}
+    assert await answers(session, ("team", "b"), ("player", "2")) == {1, 3}
 
 
-async def test_manager_and_player(session):
-    # The Boss managed B in 2012: Players 3 and 4. Teammates of 5: 4 (D 2013) and 6.
-    assert await answers(session, "manager", "boss", "player", "5") == {4}
+async def test_manager_means_played_for_the_team_in_a_season_they_managed(session):
+    # The Boss managed B in 2012 only: Players 3 and 4, not Players 1 and 6 (B 2015).
+    assert await answers(session, ("manager", "boss"), ("nationality", "Spain")) == {3, 4}
+    assert await answers(session, ("manager", "boss"), ("nationality", "Argentina")) == set()
 
 
-async def test_argument_order_does_not_matter(session):
-    assert await answers(session, "player", "5", "manager", "boss") == {4}
+async def test_title_means_was_in_the_winning_squad(session):
+    assert await answers(session, ("title", "cup"), ("team", "a")) == {1, 2}
+
+
+async def test_league_counts_every_team_in_it(session):
+    assert await answers(session, ("league", "l1"), ("nationality", "Brazil")) == {5}
+
+
+async def test_order_of_criteria_does_not_matter(session):
+    assert await answers(session, ("player", "5"), ("manager", "boss")) == {4}
+    assert await answers(session, ("manager", "boss"), ("player", "5")) == {4}
+
+
+async def test_two_different_nationalities_are_rejected(session):
+    with pytest.raises(criteria.InvalidCriterion):
+        await answers(session, ("nationality", "Spain"), ("nationality", "Brazil"))
+
+
+async def test_is_answer(session):
+    assert await criteria.is_answer(session, 3, ("team", "b"), ("player", "2"))
+    assert not await criteria.is_answer(session, 4, ("team", "b"), ("player", "2"))

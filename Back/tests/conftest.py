@@ -39,7 +39,7 @@ async def session():
         await conn.run_sync(SQLModel.metadata.create_all)
     factory = async_sessionmaker(bind=engine, expire_on_commit=False)
     async with factory() as s:
-        s.add(LeagueModel(league_id="l1", name="League One", img_ref=""))
+        s.add(LeagueModel(league_id="l1", name="League One", img_ref="https://x/tiny/l1.png"))
         for t in "abcde":
             s.add(TeamModel(team_id=t, name=f"Team {t.upper()}", league_id="l1", ref="", img_ref=""))
         for pid, nat in NATIONALITY.items():
@@ -51,6 +51,8 @@ async def session():
                                       age_at_club=None, position=None))
         s.add(SpecialsModel(special_id="boss", name="The Boss", ref="", img_ref="", type="manager"))
         s.add(SpecialTeamModel(special_id="boss", team_id="b", year=2012))
+        s.add(SpecialsModel(special_id="cup", name="The Cup", ref="", img_ref="cup.png", type="cup_winner"))
+        s.add(SpecialTeamModel(special_id="cup", team_id="a", year=2010))
         await s.commit()
         yield s
     await engine.dispose()

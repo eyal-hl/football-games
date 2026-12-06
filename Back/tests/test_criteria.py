@@ -1,0 +1,44 @@
+"""Turning Criterion references into displayable Criteria."""
+import pytest
+
+from services import criteria
+
+
+async def test_resolve_keeps_order_and_skips_unknown_codes(session):
+    result = await criteria.resolve(session, [("player", "3"), ("team", "a"), ("team", "nope"),
+                                              ("manager", "boss"), ("title", "cup"), ("league", "l1"),
+                                              ("nationality", "England")])
+    assert [(c.type, c.code, c.name) for c in result] == [
+        ("player", "3", "P3"), ("team", "a", "Team A"), ("manager", "boss", "The Boss"),
+        ("title", "cup", "The Cup"), ("league", "l1", "League One"), ("nationality", "England", "England")]
+
+
+async def test_images_are_the_big_size(session):
+    [league] = await criteria.resolve(session, [("league", "l1")])
+    assert league.image == "https://x/big/l1.png"
+
+
+async def test_nationality_image_is_its_flag(session):
+    [england] = await criteria.resolve(session, [("nationality", "England")])
+    assert england.image.startswith("https://")
+
+
+async def test_a_special_is_only_found_under_its_own_kind(session):
+    assert await criteria.resolve(session, [("title", "boss"), ("manager", "cup")]) == []
+
+
+async def test_catalogue_lists_every_kind_but_players(session):
+    kinds = {c.type for c in await criteria.catalogue(session)}
+    assert kinds == {"nationality", "league", "team", "title", "manager"}
+
+
+@pytest.mark.parametrize("ref, expected", [("team:real_madrid", ("team", "real_madrid")),
+                                           ("nationality:Korea, South", ("nationality", "Korea, South"))])
+def test_parse_ref(ref, expected):
+    assert criteria.parse_ref(ref) == expected
+
+
+@pytest.mark.parametrize("ref", ["real_madrid", "club:x", "team:"])
+def test_parse_ref_rejects_malformed(ref):
+    with pytest.raises(criteria.InvalidCriterion):
+        criteria.parse_ref(ref)
