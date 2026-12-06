@@ -7,35 +7,7 @@ from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
 from models.teams import TeamModel
 from schemas.players import PlayerSchema, PlayersSlimSchema
-from services.base import (
-    BaseDataManager,
-    BaseService,
-)
-
-
-class PlayerService(BaseService):
-    async def get_player(self, player_id: int) -> PlayersSlimSchema:
-        """Get player by ID."""
-
-        return await PlayerDataManager(self.session).get_player(player_id)
-
-    async def get_players(self) -> List[PlayersSlimSchema]:
-        """Select all players"""
-
-        return await PlayerDataManager(self.session).get_players()
-
-    async def search_players(self, name: str, search_from_middle: bool) -> List[PlayersSlimSchema]:
-        """Search players by name"""
-        return await PlayerDataManager(self.session).search_players(name=name, search_from_middle=search_from_middle)
-
-    async def get_nationalities(self) -> List[str]:
-        return await PlayerDataManager(self.session).get_nationalities()
-
-    async def get_players_by_league(self, league_id: str, year: int) -> List[PlayersSlimSchema]:
-        return await PlayerDataManager(self.session).get_players_by_league(league_id, year)
-
-    async def get_players_by_team(self, team_id: str, year: int) -> List[PlayersSlimSchema]:
-        return await PlayerDataManager(self.session).get_players_by_team(team_id, year)
+from services.base import BaseDataManager
 
 
 class PlayerDataManager(BaseDataManager):

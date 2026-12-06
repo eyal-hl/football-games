@@ -4,22 +4,7 @@ from sqlalchemy import select
 
 from models.leagues import LeagueModel
 from schemas.leagues import LeagueSchema
-from services.base import (
-    BaseDataManager,
-    BaseService,
-)
-
-
-class LeagueService(BaseService):
-    async def get_league(self, league_id: str) -> LeagueSchema:
-        """Get movie by ID."""
-
-        return await LeagueDataManager(self.session).get_league(league_id)
-
-    async def get_leagues(self) -> List[LeagueSchema]:
-        """Select movies with filter by ``year`` and ``rating``."""
-
-        return await LeagueDataManager(self.session).get_leagues()
+from services.base import BaseDataManager
 
 
 class LeagueDataManager(BaseDataManager):

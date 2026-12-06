@@ -4,17 +4,7 @@ from sqlalchemy import select
 
 from models.specials import SpecialsModel
 from schemas.specials import SpecialSchema
-from services.base import BaseDataManager, BaseService
-
-
-class SpecialService(BaseService):
-    async def get_special(self, special_id: str) -> SpecialSchema:
-        """Get special by ID."""
-        return await SpecialDataManager(self.session).get_special(special_id)
-
-    async def get_specials(self) -> List[SpecialSchema]:
-        """Select all special."""
-        return await SpecialDataManager(self.session).get_specials()
+from services.base import BaseDataManager
 
 
 class SpecialDataManager(BaseDataManager):

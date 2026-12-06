@@ -8,36 +8,9 @@ from schemas.player_team import PlayerTeamHistorySchema, PlayerTeamSchema, Combi
 from models.players import PlayerModel
 from models.teams import TeamModel
 from models.leagues import LeagueModel
-from services.base import (
-    BaseDataManager,
-    BaseService,
-)
+from services.base import BaseDataManager
 from datetime import date
 from utils import format_team_years
-import asyncio
-
-
-class PlayerTeamService(BaseService):
-    async def get_playerTeam(self, player_id: int) -> List[PlayerTeamSchema]:
-        """Get playerTeam by ID."""
-
-        return await PlayerTeamDataManager(self.session).get_playerTeam(player_id)
-
-    async def search_playerTeams(self, player_id: str, name: str, nationality: str, year: str, player_number: str,
-                                 age_at_club: str,
-                                 position: str,
-                                 team: str, team_id: str, league: str, league_id: str) -> List[CombinedPlayerTeamSchema]:
-        """Search playerTeams by name"""
-        return await PlayerTeamDataManager(self.session).search_playerTeams(player_id=player_id, name=name,
-                                                                            nationality=nationality, year=year,
-                                                                            player_number=player_number,
-                                                                            age_at_club=age_at_club, position=position,
-                                                                            team=team, team_id=team_id, league=league,
-                                                                            league_id=league_id)
-
-    async def get_team_history(self, player_id: int) -> List[PlayerTeamHistorySchema]:
-        """Get team history by player_id"""
-        return await PlayerTeamDataManager(self.session).get_team_history(player_id)
 
 
 class PlayerTeamDataManager(BaseDataManager):
@@ -116,7 +89,7 @@ class PlayerTeamDataManager(BaseDataManager):
             .order_by(desc(PlayerTeamModel.year), asc(PlayerTeamModel.player_number))
             .limit(100)
         )
-        result = await asyncio.create_task(self.session.execute(stmt))
+        result = await self.session.execute(stmt)
         for row in result.fetchall():
             playerTeam: dict = row[0].to_dict()
             player: dict = row[1].to_dict()
@@ -147,7 +120,7 @@ class PlayerTeamDataManager(BaseDataManager):
         )
         combined_list = []
         schemas = []
-        result = await asyncio.create_task(self.session.execute(stmt))
+        result = await self.session.execute(stmt)
         for row in result.fetchall():
             playerTeam: dict = row[0].to_dict()
             team: dict = row[1].to_dict()
