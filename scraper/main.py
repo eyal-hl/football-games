@@ -26,6 +26,22 @@ sql_commands = {
     "create_player_team_index": """
         CREATE INDEX IF NOT EXISTS playerTeam_team_year ON playerTeam (team_id, year);
     """,
+    "create_team_season_table": """
+        CREATE TABLE IF NOT EXISTS teamSeason (
+            team_id TEXT,
+            year INTEGER,
+            league_id TEXT,
+            PRIMARY KEY (team_id, year),
+            FOREIGN KEY (team_id) REFERENCES teams(team_id),
+            FOREIGN KEY (league_id) REFERENCES leagues(league_id)
+        );
+    """,
+    "create_scrape_log_table": """
+        CREATE TABLE IF NOT EXISTS scrapeLog (
+            page TEXT PRIMARY KEY,
+            result INTEGER
+        );
+    """,
     "create_specials_table": """
         CREATE TABLE IF NOT EXISTS specials (
             name TEXT UNIQUE,
@@ -551,21 +567,130 @@ def add_league_winners_to_special():
     conn.commit()
 
 
-execute_sql_commands(cursor, sql_commands)
-start_time = datetime.now()
-
-# insert_league_to_leagues_table('Seria A (Brazil)', '/campeonato-brasileiro-serie-a/startseite/wettbewerb/BRA1', 'https://tmssl.akamaized.net/images/logo/header/bra1.png?lm=1682608836')
-# insert_special_to_specials_table(("Copa Libertadores winner", "copa_libertadores_winner", "/copa-libertadores/erfolge/pokalwettbewerb/CLI", "https://tmssl.akamaized.net/images/logo/header/cli.png?lm=1483122483", "cup_winner"))
-# insert_special_to_specials_table(("Sir Alex Ferguson", "sir_alex_ferguson", "/sir-alex-ferguson/profil/trainer/4", "https://img.a.transfermarkt.technology/portrait/header/_1344344740.jpg?lm=1", "manager"))
-# conn.commit()
+def league_url(league_code):
+    return "/" + "_".join(league_code.split("_")[:-1]) + TEAMS_LINKS_INFIX + league_code.split("_")[-1]
 
 
-# update_squads()
-# add_league_winners_to_special()
-update_special_team()
-# print(get_special_teams_for_trophy_winner(BASE_URL + "/uefa-champions-league/erfolge/pokalwettbewerb/CL",
-#                                           "uefa_champions_league_winner", 1))
-end_time = datetime.now()
-print("Finished in " + str(end_time - start_time))
+def get_teams_from_league_season(league_code, year):
+    """Teams in a League in one Season, as (name, league_id, ref, team_id, img_ref) tuples.
 
-conn.close()
+    Returns None if the page couldn't be fetched, and [] if Transfermarkt has no table for
+    that Season. For a Season before the League existed it silently serves the current
+    Season instead, so every team link must carry the Season we asked for.
+    """
+    response = get_response(BASE_URL + league_url(league_code) + f"/saison_id/{year}")
+    if response is None:
+        return None
+    soup = BeautifulSoup(response.text, "html.parser")
+    div = soup.find("div", class_="responsive-table")
+    table = div.find("table", class_="items") if div else None
+    if table is None:
+        return []
+    teams = []
+    for td in table.find_all("td", class_="zentriert no-border-rechts"):
+        a = td.find("a")
+        if a is None or not a.get("href"):
+            continue
+        href = a["href"]
+        if not href.endswith(f"/saison_id/{year}"):
+            return []
+        img = td.find("img")
+        teams.append((a.get("title"), league_code, href, href.split("/")[1].replace("-", "_"),
+                      img["src"] if img else None))
+    return teams
+
+
+def logged(page):
+    cursor.execute("select result from scrapeLog where page = ?", (page,))
+    row = cursor.fetchone()
+    return None if row is None else row[0]
+
+
+def log(page, result):
+    cursor.execute("INSERT OR REPLACE INTO scrapeLog (page, result) VALUES (?, ?)", (page, result))
+
+
+def scrape_league_seasons(first_year=1960, last_year=None):
+    """Record which League every Team was in, Season by Season (teamSeason).
+
+    Walks each League back from `last_year` and stops at the first Season Transfermarkt
+    doesn't have. Teams found this way that weren't known yet are added to `teams`.
+    Resumable: pages already fetched are in scrapeLog.
+    """
+    last_year = last_year or get_max_year()
+    for league_name, league_code, _ in get_leagues():
+        print(f"---------- {league_name} ----------")
+        for year in range(last_year, first_year - 1, -1):
+            page = f"league:{league_code}:{year}"
+            done = logged(page)
+            if done is not None:
+                if done == 0:
+                    break
+                continue
+            teams = get_teams_from_league_season(league_code, year)
+            if teams is None:
+                print(f"Could not fetch {page}; will retry next run")
+                continue
+            log(page, len(teams))
+            if teams:
+                insert_teams_to_teams_table(cursor, teams)
+                cursor.executemany("INSERT OR REPLACE INTO teamSeason (team_id, year, league_id) VALUES (?, ?, ?)",
+                                   [(t[3], year, league_code) for t in teams])
+            conn.commit()
+            print(league_code, year, len(teams), "teams")
+            if not teams:
+                break
+    # A Team's `league_id` is the League of its latest known Season.
+    cursor.execute("""
+        UPDATE teams SET league_id = (
+            SELECT ts.league_id FROM teamSeason ts WHERE ts.team_id = teams.team_id ORDER BY ts.year DESC LIMIT 1)
+        WHERE EXISTS (SELECT 1 FROM teamSeason ts WHERE ts.team_id = teams.team_id)""")
+    conn.commit()
+
+
+def scrape_missing_squads():
+    """Scrape the Squad of every Team-Season in teamSeason that has no Squad Memberships yet."""
+    cursor.execute("""
+        SELECT ts.team_id, ts.year, t.ref FROM teamSeason ts JOIN teams t ON t.team_id = ts.team_id
+        WHERE NOT EXISTS (SELECT 1 FROM playerTeam pt WHERE pt.team_id = ts.team_id AND pt.year = ts.year)
+        ORDER BY ts.year DESC, ts.team_id""")
+    missing = cursor.fetchall()
+    print(len(missing), "Team-Seasons without a Squad")
+    for i, (team_id, year, ref) in enumerate(missing, 1):
+        page = f"squad:{team_id}:{year}"
+        if logged(page) is not None:
+            continue
+        output = get_players_from_squad(ref.rsplit("/", 1)[0] + "/", year, team_id)
+        if output == "Error":
+            log(page, 0)
+        else:
+            players, player_teams = output
+            insert_players_to_players_table(cursor, players)
+            insert_player_team_to_player_team_table(cursor, player_teams)
+            log(page, len(player_teams))
+        conn.commit()
+        if i % 50 == 0:
+            print(f"{i}/{len(missing)} squads")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    steps = {
+        "squads": update_squads,  # every current Team, walking back through its Seasons
+        "league-winners": add_league_winners_to_special,
+        "specials": update_special_team,
+        "league-seasons": scrape_league_seasons,
+        "missing-squads": scrape_missing_squads,
+    }
+    parser = argparse.ArgumentParser(description="Scrape Transfermarkt into db.db. Run from the scraper/ folder.")
+    parser.add_argument("steps", nargs="+", choices=steps)
+    args = parser.parse_args()
+
+    execute_sql_commands(cursor, sql_commands)
+    start_time = datetime.now()
+    for step in args.steps:
+        print(f"===== {step} =====")
+        steps[step]()
+    print("Finished in " + str(datetime.now() - start_time))
+    conn.close()
