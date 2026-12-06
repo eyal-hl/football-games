@@ -1,0 +1,122 @@
+"""The scrape steps, with a fake fetch serving saved pages and an in-memory Store."""
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+import pages
+import steps
+from store import Store
+
+PAGES = Path(__file__).parent / "pages"
+MADRID_REF = "/real-madrid/startseite/verein/418/saison_id/2023"
+
+
+def page(name: str) -> str:
+    return (PAGES / f"{name}.html").read_text(encoding="utf-8")
+
+
+class FakeFetch:
+    """Serves `site[path]`, or None (a failed page). Records every path asked for."""
+
+    def __init__(self, site):
+        self.site, self.calls = site, []
+
+    def __call__(self, path):
+        self.calls.append(path)
+        return self.site.get(path)
+
+
+@pytest.fixture
+def store():
+    s = Store(sqlite3.connect(":memory:"))
+    s.conn.execute("INSERT INTO leagues VALUES ('Premier League', 'premier_league_GB1', NULL)")
+    return s
+
+
+def rows(store, sql):
+    return store.conn.execute(sql).fetchall()
+
+
+def test_league_seasons_walks_back_until_the_league_did_not_exist(store):
+    fetch = FakeFetch({
+        pages.league_path("premier_league_GB1", 2010): page("league_GB1_2010"),
+        pages.league_path("premier_league_GB1", 2009): page("league_MLS1_1980"),  # wrong Season served
+    })
+    steps.league_seasons(fetch, store, last_year=2010)
+    assert rows(store, "SELECT count(*), min(year), max(year) FROM teamSeason") == [(20, 2010, 2010)]
+    assert rows(store, "SELECT league_id FROM teams WHERE team_id = 'fc_chelsea'") == [("premier_league_GB1",)]
+    assert store.logged("league:premier_league_GB1:2010") == 20
+    assert store.logged("league:premier_league_GB1:2009") == 0
+    assert len(fetch.calls) == 2
+
+    fetch.calls.clear()
+    steps.league_seasons(fetch, store, last_year=2010)  # resumes: nothing left to fetch
+    assert fetch.calls == []
+
+
+def test_team_history_stops_at_the_latest_season_we_have(store):
+    store.conn.execute("INSERT INTO playerTeam VALUES (1, 2021, NULL, 'real_madrid', NULL, NULL)")
+    madrid = page("squad_real_madrid_2023")
+    fetch = FakeFetch({pages.squad_path(MADRID_REF, y): madrid for y in range(1950, 2024)})
+    team = pages.Team("Real Madrid", "primera_division_ES1", MADRID_REF, "real_madrid", None)
+    steps.team_history(fetch, store, team)
+    assert [pages.season_of(c) for c in fetch.calls] == [2023, 2022, 2021]
+    assert rows(store, "SELECT year, count(*) FROM playerTeam GROUP BY year") == [(2021, 38), (2022, 37), (2023, 37)]
+
+
+def test_team_history_of_a_new_team_walks_back_to_the_oldest_season(store):
+    fetch = FakeFetch({pages.squad_path(MADRID_REF, 2023): page("squad_real_madrid_2023")})
+    team = pages.Team("Real Madrid", "primera_division_ES1", MADRID_REF, "real_madrid", None)
+    steps.team_history(fetch, store, team)
+    assert pages.season_of(fetch.calls[-1]) == steps.OLDEST_SEASON
+    assert rows(store, "SELECT count(*) FROM players") == [(37,)]
+
+
+def test_missing_squads_then_refresh(store):
+    store.conn.execute("INSERT INTO teams VALUES ('Real Madrid', 'primera_division_ES1', ?, 'real_madrid', NULL)",
+                       (MADRID_REF,))
+    store.add_team_seasons("primera_division_ES1", 2023, ["real_madrid"])
+    fetch = FakeFetch({pages.squad_path(MADRID_REF, 2023): page("squad_real_madrid_2023")})
+
+    steps.missing_squads(fetch, store)
+    assert store.logged("squad:real_madrid:2023") == 37
+    steps.missing_squads(fetch, store)
+    assert len(fetch.calls) == 1
+
+    steps.refresh_squads(fetch, store, seasons=1)
+    assert store.logged("refresh:real_madrid:2023") == 0  # nobody new
+    assert store.squad_size("real_madrid", 2023) == 37
+
+
+def test_a_failed_squad_page_is_logged_and_not_retried(store):
+    store.conn.execute("INSERT INTO teams VALUES ('Real Madrid', 'x', ?, 'real_madrid', NULL)", (MADRID_REF,))
+    store.add_team_seasons("x", 2023, ["real_madrid"])
+    fetch = FakeFetch({})
+    steps.missing_squads(fetch, store)
+    steps.missing_squads(fetch, store)
+    assert store.logged("squad:real_madrid:2023") == -1
+    assert len(fetch.calls) == 1
+
+
+def test_specials(store):
+    store.conn.executemany("INSERT INTO specials VALUES (?, ?, ?, NULL, ?)", [
+        ("Erik ten Hag", "erik_ten_hag", "/erik-ten-hag/profil/trainer/3816", "manager"),
+        ("Champions League winner", "ucl_winner", "/uefa-champions-league/erfolge/pokalwettbewerb/CL", "cup_winner"),
+    ])
+    store.conn.execute("INSERT INTO teams (team_id) VALUES ('ajax_amsterdam')")  # the only Team we know
+    store.conn.execute("INSERT INTO playerTeam VALUES (1, 2025, NULL, 'x', NULL, NULL)")
+    fetch = FakeFetch({"/erik-ten-hag/profil/trainer/3816": page("manager_ten_hag"),
+                       "/uefa-champions-league/erfolge/pokalwettbewerb/CL": page("winners_CL")})
+    steps.specials(fetch, store)
+    assert rows(store, "SELECT year, team_id FROM specialTeam WHERE special_id = 'erik_ten_hag' ORDER BY year") == [
+        (y, "ajax_amsterdam") for y in range(2017, 2022)]
+    assert (2023, "real_madrid") in rows(store, "SELECT year, team_id FROM specialTeam WHERE special_id = 'ucl_winner'")
+
+
+def test_league_winners(store):
+    fetch = FakeFetch({pages.league_winners_path("premier_league_GB1"): page("winners_GB1")})
+    steps.league_winners(fetch, store)
+    [(special_id, ref, type_)] = store.specials()
+    assert (special_id, ref, type_) == ("premier_league_GB1_winner", "/premier_league/erfolge/wettbewerb/GB1",
+                                        "league_winner")

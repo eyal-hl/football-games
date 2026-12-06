@@ -1,0 +1,207 @@
+"""Transfermarkt pages: where each one lives, and what we read from it.
+
+Pure functions: paths and HTML in, tuples out. No network, no database.
+Every path is relative to BASE_URL. IDs are slugs: `/real-madrid/...` -> `real_madrid`.
+"""
+from datetime import datetime
+from typing import List, NamedTuple, Optional, Tuple
+
+from bs4 import BeautifulSoup
+
+
+class Team(NamedTuple):
+    name: str
+    league_id: str
+    ref: str  # e.g. /real-madrid/startseite/verein/418/saison_id/2023
+    team_id: str
+    img_ref: Optional[str]
+
+
+class Player(NamedTuple):
+    player_id: int
+    name: str
+    img_ref: Optional[str]
+    birth_date: Optional[str]  # YYYY-MM-DD
+    nationality: Optional[str]
+    ref: str
+
+
+class Membership(NamedTuple):
+    """One Player in one Team's Squad for one Season."""
+    player_id: int
+    year: int
+    player_number: Optional[int]
+    team_id: str
+    age_at_club: Optional[int]
+    position: Optional[str]
+
+
+class Spell(NamedTuple):
+    """A manager's time at a Team. end is None while still in charge."""
+    team_id: str
+    start: int
+    end: Optional[int]
+
+
+# ---------- where pages are ----------
+
+def _split_league(league_id: str) -> Tuple[str, str]:
+    """premier_league_GB1 -> ("premier_league", "GB1")"""
+    name, code = league_id.rsplit("_", 1)
+    return name, code
+
+
+def league_path(league_id: str, year: Optional[int] = None) -> str:
+    """The League's table of Teams; the current Season unless `year` is given."""
+    name, code = _split_league(league_id)
+    path = f"/{name}/startseite/wettbewerb/{code}"
+    return path if year is None else f"{path}/saison_id/{year}"
+
+
+def league_winners_path(league_id: str) -> str:
+    name, code = _split_league(league_id)
+    return f"/{name}/erfolge/wettbewerb/{code}"
+
+
+def squad_path(team_ref: str, year: int) -> str:
+    """A Team's Squad page for one Season, from any of its `.../saison_id/<year>` refs."""
+    return team_ref.rsplit("/", 1)[0] + f"/{year}"
+
+
+def season_of(team_ref: str) -> int:
+    return int(team_ref.rsplit("/", 1)[1])
+
+
+def slug(href: str) -> str:
+    """/real-madrid/startseite/... -> real_madrid"""
+    return href.split("/")[1].replace("-", "_")
+
+
+# ---------- what is on them ----------
+
+def _items_table(html: str):
+    soup = BeautifulSoup(html, "html.parser")
+    div = soup.find("div", class_="responsive-table")
+    return div.find("table", class_="items") if div else None
+
+
+def _text(elem) -> Optional[str]:
+    return elem.text.strip() if elem else None
+
+
+def _int(text: Optional[str]) -> Optional[int]:
+    return int(text) if text and text.isdigit() else None
+
+
+def _birth_date_and_age(text: Optional[str]) -> Tuple[Optional[str], Optional[int]]:
+    """'22.07.1996 (27)' -> ('1996-07-22', 27). Unknown parts ('-', 'N/A') become None."""
+    if not text:
+        return None, None
+    date_text, _, age_text = text.rpartition("(")
+    if not _:
+        date_text, age_text = text, ""
+    birth_date = None
+    for fmt in ("%d/%m/%Y", "%d.%m.%Y"):  # Transfermarkt has used both
+        try:
+            birth_date = datetime.strptime(date_text.strip(), fmt).strftime("%Y-%m-%d")
+            break
+        except ValueError:
+            pass
+    return birth_date, _int(age_text.strip().rstrip(")"))
+
+
+def squad(html: str, team_id: str, year: int) -> Optional[Tuple[List[Player], List[Membership]]]:
+    """The Players on a Squad page. None if the page has no Squad table."""
+    table = _items_table(html)
+    if table is None:
+        return None
+    players, memberships = [], []
+    for row in table.find_all("tr", class_=["odd", "even"]):
+        link = row.select_one(".hauptlink a")
+        if link is None:
+            continue
+        ref = link["href"]
+        player_id = int(ref.split("/")[-1])
+        img = row.select_one(".bilderrahmen-fixed.lazy")
+        flag = row.select_one(".flaggenrahmen")
+        position_cells = row.select(".posrela table td:nth-of-type(1)")
+        birth_date, age = _birth_date_and_age(_text(row.select_one("td.zentriert:nth-of-type(3)")))
+        players.append(Player(player_id, _text(row.select_one(".hauptlink")), img["data-src"] if img else None,
+                              birth_date, flag["title"] if flag else None, ref))
+        memberships.append(Membership(player_id, year, _int(_text(row.select_one(".rn_nummer"))), team_id, age,
+                                      _text(position_cells[-1]) if position_cells else None))
+    return players, memberships
+
+
+def league_teams(html: str, league_id: str, year: Optional[int] = None) -> List[Team]:
+    """The Teams on a League page. [] if there is no table.
+
+    For a Season before the League existed Transfermarkt silently serves the current
+    Season instead, so when `year` is given every team link must carry it, or we return [].
+    """
+    table = _items_table(html)
+    if table is None:
+        return []
+    teams = []
+    for td in table.find_all("td", class_="zentriert no-border-rechts"):
+        a = td.find("a")
+        if a is None or not a.get("href"):
+            continue
+        href = a["href"]
+        if year is not None and not href.endswith(f"/saison_id/{year}"):
+            return []
+        img = td.find("img")
+        teams.append(Team(a.get("title"), league_id, href, slug(href), img["src"] if img else None))
+    return teams
+
+
+def trophy_winners(html: str, link_place: int = 0) -> List[Tuple[int, str]]:
+    """(year, team_id) for each winner on a trophy's 'erfolge' page.
+
+    `link_place` is which link in the row is the winning Squad: 0 for League titles, 1 for cups.
+    """
+    table = _items_table(html)
+    if table is None:
+        return []
+    winners = []
+    for row in table.find_all("tr", class_=["odd", "even"]):
+        links = row.find_all("a")
+        if len(links) <= link_place:
+            continue
+        href = links[link_place]["href"]
+        winners.append((season_of(href), slug(href)))
+    return winners
+
+
+def _full_year(two_digits: str) -> int:
+    """'23' -> 2023, '98' -> 1998"""
+    y = int(two_digits)
+    return 2000 + y if y < 50 else 1900 + y
+
+
+def manager_spells(html: str) -> List[Spell]:
+    """The Teams a manager was head coach of (not assistant), from their profile page."""
+    table = _items_table(html)
+    if table is None:
+        return []
+    spells = []
+    for row in table.find_all("tr"):
+        if "Manager" not in row.text or "Assistant" in row.text:
+            continue
+        a, tds = row.find("a"), row.find_all("td")
+        if a is None or len(tds) < 4:
+            continue
+        start = tds[2].text.strip().split("/")[0]
+        end = tds[3].text.strip()
+        ongoing = "expected" in end or end.split("/")[0] == "-"
+        spells.append(Spell(slug(a["href"]), _full_year(start), None if ongoing else _full_year(end.split("/")[0])))
+    return spells
+
+
+def league_title_image(html: str) -> Optional[str]:
+    """The trophy image on a League's 'erfolge' page."""
+    soup = BeautifulSoup(html, "html.parser")
+    outer = soup.find("div", class_="large-4 columns")
+    box = outer.find("div", class_="box") if outer else None
+    img = box.find("img") if box else None
+    return img["src"] if img else None

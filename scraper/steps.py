@@ -1,0 +1,146 @@
+"""The scrape steps. Each takes `fetch` (path -> HTML or None) and a Store.
+
+Tests pass a fake `fetch` that serves saved pages, and a Store over an in-memory database.
+"""
+from typing import Callable, Optional
+
+import pages
+from store import Store
+
+Fetch = Callable[[str], Optional[str]]
+
+OLDEST_SEASON = 1960  # walking a Team's history back stops after a failed page at or before this
+
+
+def squads(fetch: Fetch, store: Store):
+    """Every Team in every League's current Season, walking back through its Seasons
+    until the latest one we already have (re-scraped once more), or to OLDEST_SEASON for a new Team."""
+    for name, league_id in store.leagues():
+        print(f"---------- {name} ----------")
+        html = fetch(pages.league_path(league_id))
+        teams = pages.league_teams(html, league_id) if html else []
+        if not teams:
+            print(f"No Teams found for {league_id}; skipping")
+            continue
+        store.add_teams(teams)
+        store.commit()
+        for team in teams:
+            team_history(fetch, store, team)
+
+
+def team_history(fetch: Fetch, store: Store, team: pages.Team):
+    stop_at = store.latest_season(team.team_id)
+    year = pages.season_of(team.ref)
+    print("Starting with", team.ref)
+    while year > 1800:
+        html = fetch(pages.squad_path(team.ref, year))
+        result = pages.squad(html, team.team_id, year) if html else None
+        if result is not None:
+            store.add_squad(*result)
+        if stop_at is not None and year <= stop_at:
+            break
+        if result is None and year <= OLDEST_SEASON:
+            break
+        year -= 1
+    store.commit()
+
+
+def league_winners(fetch: Fetch, store: Store):
+    """A 'League winner' Special per League, with the trophy image."""
+    for name, league_id in store.leagues():
+        path = pages.league_winners_path(league_id)
+        html = fetch(path)
+        image = pages.league_title_image(html) if html else None
+        if image is None:
+            print(f"No trophy image for {league_id}; skipping")
+            continue
+        store.add_special(f"{name} winner", f"{league_id}_winner", path, image, "league_winner")
+    store.commit()
+
+
+def specials(fetch: Fetch, store: Store):
+    """The Team-Seasons of every Special: trophy winners, and the Teams a manager coached."""
+    for special_id, ref, type_ in store.specials():
+        print(f"---------- {special_id} ----------")
+        html = fetch(ref)
+        if html is None:
+            print(f"Could not fetch {ref}; skipping")
+            continue
+        if type_ == "league_winner":
+            seasons = pages.trophy_winners(html, link_place=0)
+        elif type_ == "cup_winner":
+            seasons = pages.trophy_winners(html, link_place=1)
+        elif type_ == "manager":
+            latest = store.latest_season()
+            seasons = [(year, spell.team_id) for spell in pages.manager_spells(html) if store.team_exists(spell.team_id)
+                       for year in range(spell.start, (spell.end or latest) + 1)]
+        else:
+            print(f"Unknown Special type {type_} for {special_id}")
+            continue
+        store.add_special_teams(special_id, seasons)
+        store.commit()
+
+
+def league_seasons(fetch: Fetch, store: Store, first_year: int = 1960, last_year: Optional[int] = None):
+    """Record which League every Team was in, Season by Season (teamSeason).
+
+    Walks each League back from `last_year` and stops at the first Season Transfermarkt
+    doesn't have. Teams found this way that weren't known yet are added to `teams`.
+    """
+    last_year = last_year or store.latest_season()
+    for name, league_id in store.leagues():
+        print(f"---------- {name} ----------")
+        for year in range(last_year, first_year - 1, -1):
+            page = f"league:{league_id}:{year}"
+            done = store.logged(page)
+            if done is not None:
+                if done == 0:
+                    break
+                continue
+            html = fetch(pages.league_path(league_id, year))
+            if html is None:
+                print(f"Could not fetch {page}; will retry next run")
+                continue
+            teams = pages.league_teams(html, league_id, year)
+            store.log(page, len(teams))
+            store.add_teams(teams)
+            store.add_team_seasons(league_id, year, [t.team_id for t in teams])
+            store.commit()
+            print(league_id, year, len(teams), "teams")
+            if not teams:
+                break
+    store.set_current_leagues()
+    store.commit()
+
+
+def _scrape_squads(fetch: Fetch, store: Store, todo, prefix: str, label: str):
+    """Scrape each (team_id, year, ref) Squad once, logging `<prefix>:<team>:<year>` with how many Players were new
+    (-1 if the page failed)."""
+    print(len(todo), label)
+    for i, (team_id, year, ref) in enumerate(todo, 1):
+        page = f"{prefix}:{team_id}:{year}"
+        if store.logged(page) is not None:
+            continue
+        before = store.squad_size(team_id, year)
+        html = fetch(pages.squad_path(ref, year))
+        result = pages.squad(html, team_id, year) if html else None
+        if result is None:
+            store.log(page, -1)
+        else:
+            store.add_squad(*result)
+            store.log(page, store.squad_size(team_id, year) - before)
+        store.commit()
+        if i % 50 == 0:
+            print(f"{i}/{len(todo)}")
+
+
+def missing_squads(fetch: Fetch, store: Store):
+    """The Squad of every Team-Season in teamSeason that has none yet."""
+    _scrape_squads(fetch, store, store.team_seasons_without_squad(), "squad", "Team-Seasons without a Squad")
+
+
+def refresh_squads(fetch: Fetch, store: Store, seasons: int = 2):
+    """Re-scrape the latest Seasons' Squads to pick up Players who joined after the last scrape.
+    Only adds Squad Memberships; nobody is removed."""
+    first = (store.latest_league_season() or store.latest_season()) - seasons + 1
+    _scrape_squads(fetch, store, store.team_seasons_since(first), "refresh", f"Team-Seasons to refresh (from {first})")

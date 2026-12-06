@@ -9,7 +9,7 @@ Football Explorer: football trivia games (Grid Game, Connections Game) built on 
 | `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
 | `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` → `models/`, and `schemas/` holds the response shapes. `services/<resource>.py` holds plain `DataManager` query classes. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. **`services/criteria.py` owns Grid Criteria**: each kind is defined there once (as the set of Players satisfying it), with display names and images, behind `GET /games/grid/criteria?ref=kind:code`; `GET /games/grid/board?row=..&col=..` answers a whole board in one request. The frontend never maps types or rewrites image URLs. |
 | `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`, stored as `{type, code}` references. The Connections Graph is built in `Components/ConnectionsGame/connectionsGraph.ts` and a Grid Game's state lives in `Components/GridGame/gridBoard.ts`. Both are pure and tested; the React components only render them. |
-| `scraper/` | Transfermarkt scraper that writes `db.db`. Run it from `scraper/` as `python main.py <step>...`. Steps: `squads`, `league-winners`, `specials`, `league-seasons` (which League each Team was in, Season by Season), `missing-squads`, `refresh-squads` (re-scrapes the latest 2 Seasons to pick up late transfers). It's resumable through the `scrapeLog` table. See ADR 0003 for what is covered. |
+| `scraper/` | Transfermarkt scraper that writes `db.db`. Run it from `scraper/` as `python main.py <step>...`. `pages.py` turns Transfermarkt HTML into tuples (pure, tested against saved pages in `scraper/tests/pages/`), `store.py` owns the schema and every write, `fetch.py` fetches politely, and `steps.py` holds the steps: `squads` (every current Team, walking back to the latest Season we have), `league-winners`, `specials`, `league-seasons` (which League each Team was in, Season by Season), `missing-squads`, `refresh-squads` (re-scrapes the latest 2 Seasons to pick up late transfers). Steps are resumable through the `scrapeLog` table. See ADR 0003 for what is covered. |
 | `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
 | `selects_to_remember.txt` | Handy hand-written SQL queries against `db.db`. |
 
@@ -35,6 +35,7 @@ Checks:
 
 ```
 cd Back && pip install -r requirements-dev.txt && python -m pytest   # in-memory SQLite fixture, see tests/conftest.py
+cd scraper && python -m pytest  # saved pages + fake fetch, no network
 cd Front && npm test          # vitest; pure modules only (no DOM)
 cd Front && npm run lint      # must pass with 0 warnings
 cd Front && npm run build     # runs tsc, so type errors fail the build
