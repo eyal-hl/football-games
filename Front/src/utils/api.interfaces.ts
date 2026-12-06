@@ -26,7 +26,7 @@ export interface connection_details {
 }
 
 export interface mass_connection_details {
-  player_id: string;
+  player_id: number;
   connections: connection_details[];
 }
 

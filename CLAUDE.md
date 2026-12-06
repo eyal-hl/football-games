@@ -8,7 +8,7 @@ Football Explorer: football trivia games (Grid Game, Connections Game) built on 
 | --- | --- |
 | `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
 | `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. **`services/criteria.py` owns Grid Criteria**: each kind is defined there once (as the set of Players satisfying it), with display names and images, behind `GET /games/grid/criteria?ref=kind:code`. The frontend never maps types or rewrites image URLs. |
-| `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`, stored as `{type, code}` references. |
+| `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`, stored as `{type, code}` references. The Connections Graph is built in `Components/ConnectionsGame/connectionsGraph.ts` (pure, tested); the React components only render it. |
 | `scraper/` | Transfermarkt scraper that writes `db.db`. It's a script, not a CLI: you choose which step runs by editing the calls at the bottom of `main.py`. |
 | `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
 | `selects_to_remember.txt` | Handy hand-written SQL queries against `db.db`. |
@@ -35,6 +35,7 @@ Checks:
 
 ```
 cd Back && pip install -r requirements-dev.txt && python -m pytest   # in-memory SQLite fixture, see tests/conftest.py
+cd Front && npm test          # vitest; pure modules only (no DOM)
 cd Front && npm run lint      # must pass with 0 warnings
 cd Front && npm run build     # runs tsc, so type errors fail the build
 ```

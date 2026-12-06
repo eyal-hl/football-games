@@ -1,96 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import SearchBox from '../SearchBox/SearchBox';
 import css from './ConnectionsGame.module.css';
-import ConnectionsGraph, { graphData } from './ConnectionsGraph/ConnectionsGraph';
-import { playerSchema } from '../../utils/api.interfaces';
+import ConnectionsGraph from './ConnectionsGraph/ConnectionsGraph';
 import { fetch_all_players_from_team, mass_fetch_connections } from '../../utils/api';
 import PlayerHistory from '../Common/PlayerHistory/PlayerHistory';
+import { Graph, GraphBuilder, emptyGraph } from './connectionsGraph';
 
 const ConnectionsGame = () => {
-  const [nodes, setNodes] = useState<graphData['nodes']>([]);
-  const [links, setLinks] = useState<graphData['links']>([]);
-  const [nodesSize, setNodesSize] = useState<Map<string, number>>(new Map());
-  const [isGraphDataUpdated, setIsGraphDataUpdated] = useState(true);
+  const [graph, setGraph] = useState<Graph>(emptyGraph);
+  const builder = useMemo(() => new GraphBuilder(mass_fetch_connections, setGraph), []);
   const [render, setRender] = useState(true);
   const [freezeLayout, setFreezeLayout] = useState(false);
   const [isCustomColors, setIsCustomColors] = useState(false);
   const [playerHistoryPlayerId, setPlayerHistoryPlayerId] = useState('');
 
-  useEffect(() => {
-    setIsGraphDataUpdated(true);
-  }, [links]);
-
-  useEffect(() => {
-    if (nodes.length < 2) return;
-    const a = async () => {
-      const player = nodes[nodes.length - 1];
-
-      const newLinks: graphData['links'] = [];
-      const connections = await mass_fetch_connections(
-        player.id,
-        nodes.map((node) => node.id).slice(0, nodes.length - 1)
-      );
-      connections.forEach((connection) => {
-        if (connection.connections.length > 0) {
-          setNodesSize((prev) => {
-            const newMap = new Map(prev);
-            newMap.set(player.id.toString(), (prev.get(player.id.toString()) || 5) + 1);
-            newMap.set(connection.player_id.toString(), (prev.get(connection.player_id.toString()) || 5) + 1);
-            return newMap;
-          });
-
-          connection.connections.forEach((connection_detail, index) => {
-            newLinks.push({
-              source: player.id,
-              target: connection.player_id.toString(),
-              label: connection_detail.team_name,
-              years: connection_detail.years,
-              timesMet: index,
-            });
-          });
-        }
-      });
-
-      setLinks((prev) => [...prev, ...newLinks]);
-      await new Promise<void>((resolve) => {
-        const intervalId = setInterval(() => {
-          if (isGraphDataUpdated) {
-            setIsGraphDataUpdated(false);
-            clearInterval(intervalId);
-            resolve();
-          }
-        }, 10);
-      });
-    };
-    a();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes]);
-
-  const addPlayer = async (player: playerSchema) => {
-    setIsGraphDataUpdated(false);
-    setNodes((prev) => [...prev, { id: player.player_id.toString(), img_ref: player.img_ref, name: player.name }]);
-
-    await new Promise<void>((resolve) => {
-      const intervalId = setInterval(() => {
-        if (isGraphDataUpdated) {
-          clearInterval(intervalId);
-          resolve();
-        }
-      }, 10);
-    });
+  // Debug helper: loads a whole Squad into the graph.
+  const addSquad = async () => {
+    builder.addPlayers(await fetch_all_players_from_team('real_madrid', '2000'));
   };
 
-  const addPlayers = async () => {
-    const a = await fetch_all_players_from_team('real_madrid', '2000');
-    // const a = await fetch_all_players_from_league_year('ligat_haal_ISR1', '2000');
-    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    for (let i = 0; i < a.length; i++) {
-      if (nodes.find((node) => node.id === a[i].player_id.toString())) continue;
-      await addPlayer(a[i]);
-      await delay(50 + 10 * i); // Delay increases with each iteration
-      console.log(i);
-    }
-  };
   const downloadTxtFile = (data: string, name: string) => {
     const element = document.createElement('a');
     const file = new Blob([data], { type: 'text/plain' });
@@ -101,35 +29,18 @@ const ConnectionsGame = () => {
   };
 
   const exportData = () => {
-    downloadTxtFile(JSON.stringify(links), 'links.json');
-    downloadTxtFile(JSON.stringify(nodes), 'nodes.json');
-    downloadTxtFile(
-      JSON.stringify(nodesSize, (_, value) => {
-        if (value instanceof Map) {
-          return {
-            dataType: 'Map',
-            value: Array.from(value.entries()), // or with spread: value: [...value]
-          };
-        } else {
-          return value;
-        }
-      }),
-      'nodesSize.json'
-    );
+    downloadTxtFile(JSON.stringify(graph.links), 'links.json');
+    downloadTxtFile(JSON.stringify(graph.nodes), 'nodes.json');
+    downloadTxtFile(JSON.stringify(Object.fromEntries(graph.degree)), 'degree.json');
   };
+
   return (
     <div className={css.connectionsGame}>
       <div className={css.connectionsGameHeader}>
         <h1>Connections Game</h1>
         <div className={css.top}>
-          <SearchBox
-            onSelectFullPlayer={(player) => {
-              if (!nodes.find((node) => node.id === player.player_id.toString())) {
-                addPlayer(player);
-              }
-            }}
-          />
-          <button onClick={addPlayers}>Add players</button>
+          <SearchBox onSelectFullPlayer={(player) => builder.addPlayers([player])} />
+          <button onClick={addSquad}>Add players</button>
           <button onClick={exportData}>Export data</button>
           <button onClick={() => setRender((prev) => !prev)}>{render ? 'Hide graph' : 'Show graph'}</button>
           <button onClick={() => setFreezeLayout((prev) => !prev)}>
@@ -142,8 +53,7 @@ const ConnectionsGame = () => {
       </div>
       <div className={css.connectionsGameBoard}>
         <ConnectionsGraph
-          graphData={{ nodes, links }}
-          nodesSize={nodesSize}
+          graph={graph}
           render={render}
           freezeLayout={freezeLayout}
           customColors={isCustomColors}

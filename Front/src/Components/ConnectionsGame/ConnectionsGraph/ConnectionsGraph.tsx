@@ -1,29 +1,23 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ForceGraph2D } from 'react-force-graph';
 import data from '../../../utils/teamsColors.json';
-const teamColors = JSON.parse(JSON.stringify(data));
+import { Graph, curvature } from '../connectionsGraph';
+const teamColors: Record<string, string[]> = data;
 
-export interface graphData {
-  nodes: { id: string; img_ref: string; name: string }[];
-  links: { source: string; target: string; label: string; years: string; timesMet: number }[];
-}
+const reuse = <T extends object>(cache: Map<string, object>, key: string, value: T): T => {
+  if (!cache.has(key)) cache.set(key, { ...value });
+  return cache.get(key) as T;
+};
+
 interface ConnectionsGraphProps {
-  graphData: graphData;
-  nodesSize: Map<string, number>;
+  graph: Graph;
   render: boolean;
   freezeLayout: boolean;
   customColors: boolean;
   nodeRightClick: (node: string) => void;
 }
 
-const ConnectionsGraph = ({
-  graphData,
-  nodesSize,
-  render,
-  freezeLayout,
-  customColors,
-  nodeRightClick,
-}: ConnectionsGraphProps) => {
+const ConnectionsGraph = ({ graph, render, freezeLayout, customColors, nodeRightClick }: ConnectionsGraphProps) => {
   // Chat gpt magic and its curves wierd for some reason
   const drawLineWithColors = (
     canvas: HTMLCanvasElement,
@@ -62,19 +56,43 @@ const ConnectionsGraph = ({
     }
   };
 
-  const [otherTeamsColors, setOtherTeamsColors] = useState<Map<string, string[]>>(new Map());
-
+  // Painting runs every frame, so these caches live in refs rather than state.
+  const otherTeamsColors = useRef(new Map<string, string[]>());
+  const images = useRef(new Map<string, HTMLImageElement>());
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  // react-force-graph stores layout (x, y, ...) on the objects it is given. Keep one copy per node and
+  // link so existing Players stay where they are when someone new is added.
+  const simObjects = useRef(new Map<string, object>());
+  const graphData = useMemo(
+    () => ({
+      nodes: graph.nodes.map((n) => reuse(simObjects.current, `node:${n.id}`, n)),
+      links: graph.links.map((l) => reuse(simObjects.current, `link:${l.source}-${l.target}-${l.timesMet}`, l)),
+    }),
+    [graph]
+  );
 
-  const getOtherTeamsColor = (teamName: string) => {
-    if (otherTeamsColors.has(teamName)) return otherTeamsColors.get(teamName);
-    const color = ['#' + Math.floor(Math.random() * 16777215).toString(16)];
-    setOtherTeamsColors((prev) => {
-      const newMap = new Map(prev);
-      newMap.set(teamName, color);
-      return newMap;
-    });
+  const getOtherTeamsColor = (teamName: string): string[] => {
+    let color = otherTeamsColors.current.get(teamName);
+    if (!color) {
+      color = [
+        '#' +
+          Math.floor(Math.random() * 0xffffff)
+            .toString(16)
+            .padStart(6, '0'),
+      ];
+      otherTeamsColors.current.set(teamName, color);
+    }
     return color;
+  };
+
+  const getImage = (src: string): HTMLImageElement => {
+    let img = images.current.get(src);
+    if (!img) {
+      img = new Image();
+      img.src = src;
+      images.current.set(src, img);
+    }
+    return img;
   };
 
   return render ? (
@@ -84,15 +102,12 @@ const ConnectionsGraph = ({
       height={700}
       linkLabel={(link) => link.label + ' (' + link.years + ')'}
       linkAutoColorBy={(link) => link.label}
-      linkCurvature={(link) => {
-        return link.timesMet % 2 === 0 ? 0.2 * link.timesMet : -0.2 * (link.timesMet + 1);
-      }}
+      linkCurvature={(link) => curvature(link.timesMet)}
       nodeCanvasObject={(node, ctx) => {
         const size = 5;
 
-        const img = new Image(size, size);
-        img.src = node.img_ref; // Path to your node image
-
+        const img = getImage(node.img_ref);
+        if (!img.complete) return;
         ctx.drawImage(img, (node.x || 0) - size / 2, (node.y || 0) - size / 2, size, size);
       }}
       nodePointerAreaPaint={(node, color, ctx) => {
@@ -100,7 +115,7 @@ const ConnectionsGraph = ({
         ctx.fillStyle = color;
         ctx.fillRect((node.x || 0) - size / 2, (node.y || 0) - size / 2, size, size); // draw square as pointer trap
       }}
-      nodeLabel={(node) => node.name + ' (' + ((nodesSize.get(node.id) || 5) - 5) + ')'}
+      nodeLabel={(node) => node.name + ' (' + (graph.degree.get(node.id) ?? 0) + ')'}
       onNodeClick={(node) => {
         if (selectedNode === node.id) {
           setSelectedNode(null);
@@ -129,7 +144,7 @@ const ConnectionsGraph = ({
                 { x: sourceNode.x || 0, y: sourceNode.y || 0 },
                 { x: targetNode.x || 0, y: targetNode.y || 0 },
                 colors,
-                link.timesMet % 2 === 0 ? 0.2 * link.timesMet : -0.2 * (link.timesMet + 1)
+                curvature(link.timesMet)
               );
             }
           : undefined
