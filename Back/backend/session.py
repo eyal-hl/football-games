@@ -12,7 +12,8 @@ from backend.config import config
 
 # create session factory to generate new database sessions
 SessionFactory = async_sessionmaker(
-    bind=create_async_engine(config.database.dsn),
+    # Wait for a writer (the scraper) instead of failing with "database is locked".
+    bind=create_async_engine(config.database.dsn, connect_args={"timeout": 30}),
     autocommit=False,
     autoflush=False,
     expire_on_commit=False,

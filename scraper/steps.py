@@ -37,6 +37,7 @@ def team_history(fetch: Fetch, store: Store, team: pages.Team):
         result = pages.squad(html, team.team_id, year) if html else None
         if result is not None:
             store.add_squad(*result)
+            store.commit()  # short transactions, so readers (the backend) aren't locked out
         if stop_at is not None and year <= stop_at:
             break
         if result is None and year <= OLDEST_SEASON:
