@@ -1,10 +1,11 @@
 import GridFilter from './GridFilter/GridFilter';
 import css from './GridGame.module.css';
 import { useEffect, useState } from 'react';
-import { Filter } from '../../utils/interfaces';
+import { Criterion } from '../../utils/interfaces';
 
 import { defaultPresets, top_left_image } from '../../utils/consts';
-import { getRandomFilters, translateFilters } from '../../utils/utils';
+import { getRandomFilters } from '../../utils/utils';
+import { fetch_criteria } from '../../utils/api';
 import GridItem from './GridItem/GridItem';
 import SearchBox from '../SearchBox/SearchBox';
 import GridSizeDropDown from './GridSizeDropDown/GridSizeDropDown';
@@ -12,17 +13,17 @@ import FiltersSelectorDropDown from './FiltersSelectorDropDown/FiltersSelectorDr
 
 const GridGame = () => {
   const [gridSizeState, setGridSizeState] = useState<[number, number]>([5, 5]);
-  const [filterState, setFilterState] = useState<Filter[]>([]);
+  const [filterState, setFilterState] = useState<Criterion[]>([]);
   const [currentFocused, setCurrentFocused] = useState<string>('all');
   const [searchedPlayer, setSearchedPlayer] = useState<{ player_id: number }>({ player_id: 0 });
-  const [choseFilters, setChoseFilters] = useState<{ sideFilters: Filter[]; topFilters: Filter[] }>({
+  const [choseFilters, setChoseFilters] = useState<{ sideFilters: Criterion[]; topFilters: Criterion[] }>({
     sideFilters: [],
     topFilters: [],
   });
 
   useEffect(() => {
     (async () => {
-      setFilterState(translateFilters(defaultPresets['default']));
+      setFilterState(await fetch_criteria(defaultPresets['default']));
     })();
   }, []);
 

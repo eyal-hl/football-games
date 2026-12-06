@@ -7,8 +7,8 @@ Football Explorer: football trivia games (Grid Game, Connections Game) built on 
 | Path | What it is |
 | --- | --- |
 | `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
-| `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. |
-| `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`. |
+| `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. **`services/criteria.py` owns Grid Criteria**: each kind is defined there once (as the set of Players satisfying it), with display names and images, behind `GET /games/grid/criteria?ref=kind:code`. The frontend never maps types or rewrites image URLs. |
+| `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`, stored as `{type, code}` references. |
 | `scraper/` | Transfermarkt scraper that writes `db.db`. It's a script, not a CLI: you choose which step runs by editing the calls at the bottom of `main.py`. |
 | `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
 | `selects_to_remember.txt` | Handy hand-written SQL queries against `db.db`. |
@@ -52,7 +52,8 @@ The full API docs are at `http://localhost/docs` while the backend is running.
 ## Gotchas
 
 - **Production serves the frontend from the backend.** After `npm run build`, copy `Front/dist/assets/*` into `Back/static/` and `Front/dist/index.html` into `Back/templates/`. Nothing automates this, so the committed `Back/static` bundle can be older than `Front/src`.
-- The code calls a Grid **Criterion** a `filter` and a **Cell** a `GridItem`. Use the `CONTEXT.md` terms in prose and new code.
+- The frontend type is `Criterion`, but some components still say `Filter` (`GridFilter`, `FiltersSelectorDropDown`), and a **Cell** is `GridItem`. Use the `CONTEXT.md` terms in prose and new code.
+- `.claude/launch.json` defines `backend` (port 80) and `frontend` (Vite, port 5173) for previewing the app.
 - In the database and the API, `year` means **Season**, written as the season's start year (2023 means 2023/24).
 - IDs are Transfermarkt URL slugs (`real_madrid`, `premier_league_GB1`). `player_id` is Transfermarkt's numeric player ID.
 - Running the scraper hits Transfermarkt with a 1-second delay between requests and takes hours. Don't run it casually.

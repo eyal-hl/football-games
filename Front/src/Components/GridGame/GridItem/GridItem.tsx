@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
-import { fetch_players_with_filters } from '../../../utils/api';
+import { fetch_answers } from '../../../utils/api';
 import { playerSchema } from '../../../utils/api.interfaces';
-import { Filter } from '../../../utils/interfaces';
+import { Criterion } from '../../../utils/interfaces';
 import css from './GridItem.module.css';
 import { Tooltip } from '@mui/material';
 import classNames from 'classnames';
 import CloseIcon from '@mui/icons-material/Close';
 
 interface GridItemProps {
-  filter1: Filter;
-  filter2: Filter;
+  filter1: Criterion;
+  filter2: Criterion;
   id: string;
   currentFocused: string;
   searchedPlayer: { player_id: number };
@@ -25,7 +25,7 @@ const GridItem = ({ filter1, filter2, id, currentFocused, searchedPlayer, onClic
       if (!filter1 || !filter2) return;
       setLoading(true);
       setConfirmedPlayers([]);
-      const players = await fetch_players_with_filters(filter1, filter2);
+      const players = await fetch_answers(filter1, filter2);
 
       await setResultsState(players);
       setLoading(false);

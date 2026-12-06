@@ -12,10 +12,6 @@ export interface leagueSchema {
   img_ref: string;
 }
 
-export interface nationalitySchema {
-  name: string;
-}
-
 export interface playerSchema {
   player_id: number;
   name: string;
@@ -23,24 +19,6 @@ export interface playerSchema {
   birth_date: string;
   img_ref: string;
 }
-
-interface specialSchema {
-  special_id: string;
-  name: string;
-  ref: string;
-  img_ref: string;
-  type: string;
-}
-
-export interface managerSchema extends specialSchema {
-  type: 'manager';
-}
-
-export interface titleSchema extends specialSchema {
-  type: 'cup_winner' | 'league_winner';
-}
-
-export type filterSchema = teamSchema | leagueSchema | nationalitySchema | playerSchema | managerSchema | titleSchema;
 
 export interface connection_details {
   team_name: string;
