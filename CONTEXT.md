@@ -11,12 +11,16 @@ A footballer who has been in at least one scraped Squad. Identified by their Tra
 _Avoid_: Footballer, node (outside the Connections Graph)
 
 **Team**:
-A club. Every Team belongs to exactly one League: the one it was in when it was first scraped.
+A club. In each Season a Team is in at most one scraped League. Its current League is the League of its latest recorded Season.
 _Avoid_: Club, squad, verein
 
 **League**:
-A domestic competition whose current Teams are scraped. Only Teams in a League at scrape time get their history collected.
+A domestic competition that is scraped Season by Season. Every Team that played in it in any covered Season is collected (see Coverage).
 _Avoid_: Competition, wettbewerb
+
+**Team-Season**:
+One Team in one Season, together with the League it was in that Season (if that League is scraped).
+_Avoid_: Team-year
 
 **Season**:
 A single football season, written as the calendar year it starts in (2023 means 2023/24).
@@ -77,7 +81,7 @@ The meeting point of one row Criterion and one column Criterion.
 _Avoid_: Grid item, square
 
 **Answer**:
-A Player who satisfies both Criteria of a Cell. A Team, League, Title or Manager Criterion is checked per Squad Membership. A Player Criterion means "was Teammates with that Player". The two Criteria may be met in different Seasons.
+A Player who satisfies both Criteria of a Cell. A Team, League, Title or Manager Criterion is checked per Squad Membership: for a League, the League the Team was in that Season. A Player Criterion means "was Teammates with that Player". The two Criteria may be met in different Seasons.
 _Avoid_: Solution, result
 
 **Preset**:
@@ -101,7 +105,8 @@ _Avoid_: Network, tree
 - Two **Players** are **Teammates** if they share at least one Team and Season. Their **Connection** lists every such Team and Season.
 - A **Path** is a chain of **Teammates**.
 
-## Flagged ambiguities
+## Coverage
 
-- **League membership is fixed per Team.** A Team counts as being in the League it was in when first scraped, for every Season of its history. So for a League Criterion, a relegated club's old Seasons still count under its current League. A promoted club's Seasons in a lower division count under the top League too.
-- **Coverage is "current Teams only".** History is collected only for Teams that were in a scraped League at scrape time. A club that has since dropped out of every scraped League has no Squads, even though it appears in other Players' history on Transfermarkt.
+- A League is covered from its earliest Season on Transfermarkt (or 1960) up to the latest scraped Season.
+- Every Team-Season in a covered League has its Squad collected, including Teams that later dropped out of every scraped League.
+- Teams that are in a scraped League today also have Squads for Seasons spent outside scraped Leagues (for example a lower division). Those Team-Seasons have no League. See ADR 0003.
