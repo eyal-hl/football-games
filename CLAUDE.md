@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+Football Explorer: football trivia games (Grid Game, Connections Game) built on Transfermarkt squad history. Read `CONTEXT.md` for the domain vocabulary and `docs/adr/` for the decisions behind it.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
+| `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. |
+| `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`. |
+| `scraper/` | Transfermarkt scraper that writes `db.db`. It's a script, not a CLI: you choose which step runs by editing the calls at the bottom of `main.py`. |
+| `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
+| `selects_to_remember.txt` | Handy hand-written SQL queries against `db.db`. |
+
+## Running things
+
+Backend (port 80, auto-reload). Run it from `Back/`, because `const.py` resolves `../db.db` only when the working directory is named `Back`:
+
+```
+cd Back
+pip install -r requirements.txt
+python main.py
+```
+
+Frontend dev server. It calls `http://localhost:80` in dev mode:
+
+```
+cd Front
+npm install
+npm run dev
+```
+
+Checks. There are no automated tests yet:
+
+```
+cd Front && npm run lint      # must pass with 0 warnings
+cd Front && npm run build     # runs tsc, so type errors fail the build
+```
+
+Quick backend smoke test, without starting a server (from `Back/`):
+
+```
+python -c "import main; from fastapi.testclient import TestClient as T; print(T(main.app).get('/games/grid/all_answers', params=dict(type1='team', value1='real_madrid', type2='nationality', value2='Spain')).status_code)"
+```
+
+The full API docs are at `http://localhost/docs` while the backend is running.
+
+## Gotchas
+
+- **Production serves the frontend from the backend.** After `npm run build`, copy `Front/dist/assets/*` into `Back/static/` and `Front/dist/index.html` into `Back/templates/`. Nothing automates this, so the committed `Back/static` bundle can be older than `Front/src`.
+- The code calls a Grid **Criterion** a `filter` and a **Cell** a `GridItem`. Use the `CONTEXT.md` terms in prose and new code.
+- In the database and the API, `year` means **Season**, written as the season's start year (2023 means 2023/24).
+- IDs are Transfermarkt URL slugs (`real_madrid`, `premier_league_GB1`). `player_id` is Transfermarkt's numeric player ID.
+- Running the scraper hits Transfermarkt with a 1-second delay between requests and takes hours. Don't run it casually.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues (`eyal-hl/football-games`), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

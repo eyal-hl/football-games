@@ -3,7 +3,7 @@ import SearchBox from '../SearchBox/SearchBox';
 import css from './ConnectionsGame.module.css';
 import ConnectionsGraph, { graphData } from './ConnectionsGraph/ConnectionsGraph';
 import { playerSchema } from '../../utils/api.interfaces';
-import { fetch_all_players_from_league_year, fetch_all_players_from_team, mass_fetch_connections } from '../../utils/api';
+import { fetch_all_players_from_team, mass_fetch_connections } from '../../utils/api';
 import PlayerHistory from '../Common/PlayerHistory/PlayerHistory';
 
 const ConnectionsGame = () => {
@@ -63,6 +63,7 @@ const ConnectionsGame = () => {
       });
     };
     a();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
 
   const addPlayer = async (player: playerSchema) => {

@@ -66,17 +66,6 @@ const ConnectionsGraph = ({
 
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
-  //finds the node with the biggest node size
-  const findBiggestNode = () => {
-    let biggestNode = { id: '', size: 0 };
-    nodesSize.forEach((size, id) => {
-      if (size > biggestNode.size) {
-        biggestNode = { id, size };
-      }
-    });
-    return biggestNode;
-  };
-
   const getOtherTeamsColor = (teamName: string) => {
     if (otherTeamsColors.has(teamName)) return otherTeamsColors.get(teamName);
     const color = ['#' + Math.floor(Math.random() * 16777215).toString(16)];
