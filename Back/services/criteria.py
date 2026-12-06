@@ -82,6 +82,21 @@ async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:
     return list((await session.scalars(stmt)).all())
 
 
+async def board(session: AsyncSession, rows: List[Ref], cols: List[Ref]) -> List[List[List[int]]]:
+    """Answer ids for every Cell: result[r][c] are the Players satisfying rows[r] and cols[c].
+    A Cell that can never have an Answer (two Nationalities) is empty rather than an error."""
+    cells = []
+    for row in rows:
+        line = []
+        for col in cols:
+            try:
+                line.append([p.player_id for p in await answers(session, row, col)])
+            except InvalidCriterion:
+                line.append([])
+        cells.append(line)
+    return cells
+
+
 async def is_answer(session: AsyncSession, player_id: int, a: Ref, b: Ref) -> bool:
     return any(p.player_id == player_id for p in await answers(session, a, b))
 

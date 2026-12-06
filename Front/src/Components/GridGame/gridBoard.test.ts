@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { cellKey, found, guess, isComplete, newBoard, withAnswers } from './gridBoard';
+import { Criterion } from '../../utils/interfaces';
+
+const criterion = (type: Criterion['type'], code: string): Criterion => ({ type, code, name: code, image: null });
+const player = (id: number) => ({
+  player_id: id,
+  name: `P${id}`,
+  name_unaccented: `P${id}`,
+  birth_date: '',
+  img_ref: '',
+});
+
+const pool = [
+  criterion('nationality', 'Spain'),
+  criterion('nationality', 'Brazil'),
+  criterion('team', 'a'),
+  criterion('team', 'b'),
+  criterion('league', 'l1'),
+];
+const firstPick = () => 0;
+
+describe('newBoard', () => {
+  it('never puts a Nationality on a row, and never reuses a Criterion', () => {
+    const board = newBoard(pool, 2, 2, firstPick);
+    expect(board.cols.map((c) => c.code)).toEqual(['Spain', 'Brazil']);
+    expect(board.rows.map((c) => c.code)).toEqual(['a', 'b']);
+  });
+
+  it('shrinks instead of leaving empty Criteria when the pool is too small', () => {
+    const board = newBoard(pool, 5, 5, firstPick);
+    expect(board.cols).toHaveLength(5);
+    expect(board.rows).toHaveLength(0);
+    expect(newBoard(pool, 3, 2, firstPick).rows).toHaveLength(3);
+  });
+});
+
+describe('guesses', () => {
+  const board = withAnswers(newBoard(pool, 2, 2, firstPick), [
+    [[1, 2], [2]],
+    [[], [3]],
+  ]);
+
+  it('a guess at one Cell only counts there', () => {
+    const b = guess(board, player(2), cellKey(0, 0));
+    expect(found(b, 0, 0).map((p) => p.player_id)).toEqual([2]);
+    expect(found(b, 0, 1)).toEqual([]);
+  });
+
+  it("a guess at 'all' counts in every Cell the Player answers", () => {
+    const b = guess(board, player(2), 'all');
+    expect(found(b, 0, 0).map((p) => p.player_id)).toEqual([2]);
+    expect(found(b, 0, 1).map((p) => p.player_id)).toEqual([2]);
+    expect(isComplete(b, 0, 1)).toBe(true);
+  });
+
+  it('wrong and repeated guesses do not count', () => {
+    let b = guess(board, player(9), 'all');
+    b = guess(b, player(1), cellKey(0, 0));
+    b = guess(b, player(1), 'all');
+    expect(found(b, 0, 0).map((p) => p.player_id)).toEqual([1]);
+    expect(isComplete(b, 0, 0)).toBe(false);
+  });
+
+  it('a guess made before the Answers arrive counts once they do', () => {
+    const loading = guess(newBoard(pool, 2, 2, firstPick), player(3), cellKey(1, 1));
+    expect(found(loading, 1, 1)).toEqual([]);
+    expect(found(withAnswers(loading, board.answers!), 1, 1).map((p) => p.player_id)).toEqual([3]);
+  });
+
+  it('a Cell with no Answers is never complete', () => {
+    expect(isComplete(board, 1, 0)).toBe(false);
+  });
+});

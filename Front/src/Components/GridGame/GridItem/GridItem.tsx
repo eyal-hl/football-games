@@ -1,69 +1,38 @@
-import { useEffect, useState } from 'react';
-import { fetch_answers } from '../../../utils/api';
 import { playerSchema } from '../../../utils/api.interfaces';
-import { Criterion } from '../../../utils/interfaces';
 import css from './GridItem.module.css';
 import { Tooltip } from '@mui/material';
 import classNames from 'classnames';
 import CloseIcon from '@mui/icons-material/Close';
 
 interface GridItemProps {
-  filter1: Criterion;
-  filter2: Criterion;
-  id: string;
-  currentFocused: string;
-  searchedPlayer: { player_id: number };
+  /** How many Answers the Cell has; null while loading. */
+  answerCount: number | null;
+  /** Players correctly guessed for this Cell, oldest first. */
+  found: playerSchema[];
+  complete: boolean;
+  selected: boolean;
   onClick?: () => void;
 }
-const GridItem = ({ filter1, filter2, id, currentFocused, searchedPlayer, onClick }: GridItemProps) => {
-  const [resultsState, setResultsState] = useState<playerSchema[]>([]);
-  const [confirmedPlayers, setConfirmedPlayers] = useState<playerSchema[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    (async () => {
-      if (!filter1 || !filter2) return;
-      setLoading(true);
-      setConfirmedPlayers([]);
-      const players = await fetch_answers(filter1, filter2);
-
-      await setResultsState(players);
-      setLoading(false);
-    })();
-  }, [filter1, filter2]);
-
-  useEffect(() => {
-    if (
-      (currentFocused === id || currentFocused === 'all') &&
-      confirmedPlayers.find((player) => player.player_id === searchedPlayer.player_id) === undefined
-    ) {
-      const player = resultsState.find((player) => player.player_id === searchedPlayer.player_id);
-      if (player) {
-        setConfirmedPlayers((a) => [...a, player]);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchedPlayer]);
-  if (loading) return <div className={css.gridItem}>Loading...</div>;
+/** One Cell of the Grid. Display only: the board decides what it shows. */
+const GridItem = ({ answerCount, found, complete, selected, onClick }: GridItemProps) => {
+  if (answerCount === null) return <div className={css.gridItem}>Loading...</div>;
+  const latest = found[found.length - 1];
   return (
     <div
-      className={classNames(
-        css.gridItem,
-        { [css.selected]: currentFocused === id },
-        { [css.complete]: resultsState.length === confirmedPlayers.length && resultsState.length !== 0 }
-      )}
+      className={classNames(css.gridItem, { [css.selected]: selected }, { [css.complete]: complete })}
       onClick={onClick}
     >
-      {resultsState.length === 0 ? (
+      {answerCount === 0 ? (
         <Tooltip title="No players exist">
           <CloseIcon className={css.noPlayers} />
         </Tooltip>
-      ) : confirmedPlayers.length === 0 ? null : (
-        <Tooltip title={confirmedPlayers[confirmedPlayers.length - 1].name}>
-          <img src={confirmedPlayers[confirmedPlayers.length - 1].img_ref} className={css.image} />
+      ) : latest ? (
+        <Tooltip title={latest.name}>
+          <img src={latest.img_ref} className={css.image} />
         </Tooltip>
-      )}
-      {confirmedPlayers.length !== 0 && <div className={css.confirmedAmount}>{confirmedPlayers.length}</div>}
+      ) : null}
+      {found.length !== 0 && <div className={css.confirmedAmount}>{found.length}</div>}
     </div>
   );
 };

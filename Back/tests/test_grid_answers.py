@@ -48,3 +48,9 @@ async def test_two_different_nationalities_are_rejected(session):
 async def test_is_answer(session):
     assert await criteria.is_answer(session, 3, ("team", "b"), ("player", "2"))
     assert not await criteria.is_answer(session, 4, ("team", "b"), ("player", "2"))
+
+
+async def test_board_answers_every_cell_and_leaves_impossible_cells_empty(session):
+    result = await criteria.board(session, [("team", "b"), ("nationality", "Spain")],
+                                  [("player", "2"), ("nationality", "Brazil")])
+    assert result == [[[1, 3], []], [[3], []]]

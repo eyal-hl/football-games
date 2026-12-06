@@ -41,6 +41,14 @@ export const fetch_criteria = async (refs: CriterionRef[]): Promise<Criterion[]>
   return response.json();
 };
 
+/** Answer player_ids for every Cell: result[r][c] for rows[r] and cols[c]. */
+export const fetch_board = async (rows: CriterionRef[], cols: CriterionRef[]): Promise<number[][][]> => {
+  const ref = (c: CriterionRef) => `${c.type}:${c.code}`;
+  const response = await fetch(`${API_BASE}/games/grid/board?${query({ row: rows.map(ref), col: cols.map(ref) })}`);
+
+  return response.json();
+};
+
 export const fetch_connections = async (player_id1: string, player_id2: string): Promise<connection_details[]> => {
   const response = await fetch(
     `${API_BASE}/games/connect_players/connection_details?${query({ player1: player_id1, player2: player_id2 })}`

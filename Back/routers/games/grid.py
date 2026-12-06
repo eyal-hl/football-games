@@ -22,6 +22,17 @@ async def get_criteria(ref: List[str] = Query(default=[], description="Repeat fo
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@router.get("/board", response_model=List[List[List[int]]])
+async def get_board(row: List[str] = Query(default=[], description="Row Criteria, 'kind:code', repeated"),
+                    col: List[str] = Query(default=[], description="Column Criteria, 'kind:code', repeated"),
+                    session: AsyncSession = Depends(create_session)):
+    """Answer player_ids for every Cell: result[r][c] for row r and column c."""
+    try:
+        return await criteria.board(session, [criteria.parse_ref(r) for r in row], [criteria.parse_ref(c) for c in col])
+    except criteria.InvalidCriterion as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.get("/all_answers", response_model=List[PlayersSlimSchema])
 async def get_all_answers(type1: str, value1: str, type2: str, value2: str,
                           session: AsyncSession = Depends(create_session)):
