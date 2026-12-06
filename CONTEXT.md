@@ -23,7 +23,7 @@ One Team in one Season, together with the League it was in that Season (if that 
 _Avoid_: Team-year
 
 **Season**:
-A single football season, written as the calendar year it starts in (2023 means 2023/24).
+A single football season, written as Transfermarkt's season number. For autumn-to-spring Leagues it is the year the season starts (2023 means 2023/24). For calendar-year Leagues (Brazil, MLS, Argentina) it is the previous year (2024 means the 2025 season).
 _Avoid_: Year (in prose), saison
 
 **Squad**:
@@ -35,7 +35,7 @@ One Player being in one Team's Squad for one Season, with their shirt number, po
 _Avoid_: Player-team, spell, stint
 
 **Nationality**:
-A Player's primary nationality. A Player has exactly one.
+A Player's primary nationality: the first one Transfermarkt lists for them, under its current country name. A Player has exactly one.
 _Avoid_: Country, citizenship
 
 ### Specials

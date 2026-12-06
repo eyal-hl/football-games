@@ -56,7 +56,7 @@ The full API docs are at `http://localhost/docs` while the backend is running.
 - The frontend type is `Criterion`, but some components still say `Filter` (`GridFilter`, `FiltersSelectorDropDown`), and a **Cell** is `GridItem`. Use the `CONTEXT.md` terms in prose and new code.
 - `.claude/launch.json` defines `backend` (port 80) and `frontend` (Vite, port 5173) for previewing the app.
 - A Team's League is per Season: `teamSeason(team_id, year, league_id)`. `teams.league_id` is only the *current* League. Join `teamSeason` for anything Season-specific.
-- In the database and the API, `year` means **Season**, written as the season's start year (2023 means 2023/24).
+- In the database and the API, `year` means **Season**: the season's start year (2023 means 2023/24). For calendar-year Leagues (Brazil, MLS, Argentina) it is the year *before* (2024 means the 2025 season).
 - IDs are Transfermarkt URL slugs (`real_madrid`, `premier_league_GB1`). `player_id` is Transfermarkt's numeric player ID.
 - Running the scraper hits Transfermarkt with a 1-second delay between requests and takes hours. Don't run it casually.
 

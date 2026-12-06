@@ -2,7 +2,7 @@ from unidecode import unidecode
 import sqlite3
 
 # Connect to your SQLite database
-conn = sqlite3.connect('../db.db')
+conn = sqlite3.connect('../db.db', timeout=60)
 cursor = conn.cursor()
 
 def add_unaccented():
@@ -21,6 +21,20 @@ def update_league_id():
         league_id = f"{ref.split('/')[1].replace('-', '_')}_{ref.split('/')[-1].replace('-', '_')}"
         cursor.execute("UPDATE leagues SET league_id = ? WHERE ref = ?", (league_id, ref))
 
-update_league_id()
-conn.commit()
-conn.close()
+# Transfermarkt renames countries now and then. Older rows keep the old name, which splits one
+# Nationality into two. Map every old name to the current one.
+NATIONALITY_RENAMES = {"Turkey": "Türkiye"}
+
+
+def normalize_nationalities():
+    for old, new in NATIONALITY_RENAMES.items():
+        cursor.execute("UPDATE players SET nationality = ? WHERE nationality = ?", (new, old))
+        print(f"{old} -> {new}: {cursor.rowcount} players")
+
+
+if __name__ == "__main__":
+    import sys
+    {"add-unaccented": add_unaccented, "update-league-id": update_league_id,
+     "normalize-nationalities": normalize_nationalities}[sys.argv[1]]()
+    conn.commit()
+    conn.close()
