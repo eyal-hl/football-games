@@ -243,6 +243,25 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
+.route {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.route + .route {
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--line);
+}
+
+.routeTitle {
+  font-size: var(--step-2);
+  color: var(--chalk-dim);
+}
+
+.answer .secondary {
+  justify-self: start;
+}
+
 .answerTitle {
   font-size: var(--step-3);
 }

@@ -19,15 +19,22 @@ const pickTwo = (): [ChainPlayer, ChainPlayer] => {
 
 const clubs = (via: Connection[]) => via.map((c) => `${c.team_name}, ${c.years}`).join('; ');
 
-type Shortest = { state: 'loading' } | { state: 'none' } | { state: 'done'; links: Link[] };
+/** The chains found so far, shortest first; each one avoids the middle Players of those before it. */
+type Shortest =
+  | { state: 'loading' }
+  | { state: 'none' }
+  | { state: 'done'; routes: Link[][]; more: 'idle' | 'loading' | 'none' };
+
+/** The Players between start and end on every route shown, for the next search to step around. */
+const middles = (routes: Link[][]) => routes.flatMap((links) => links.slice(0, -1).map((l) => l.player.player_id));
 
 const EASY_KEY = 'chainEasyMode';
 
 type Note = { kind: 'bad' | 'good' | 'plain'; text: string } | null;
 
 /** The shortest chain with the clubs of each handshake. */
-const loadShortest = async (a: ChainPlayer, b: ChainPlayer): Promise<Link[] | null> => {
-  const path = await fetchPath(a.player_id, b.player_id);
+const loadShortest = async (a: ChainPlayer, b: ChainPlayer, avoid: number[] = []): Promise<Link[] | null> => {
+  const path = await fetchPath(a.player_id, b.player_id, avoid);
   if (path.length < 2) return null;
   const vias = await Promise.all(path.slice(1).map((p, i) => fetchConnection(path[i].player_id, p.player_id)));
   return path.slice(1).map((player, i) => ({ player, via: vias[i] }));
@@ -95,8 +102,23 @@ const ChainPage = () => {
   const reveal = (c: Chain) => {
     setShortest({ state: 'loading' });
     loadShortest(c.start, c.end)
-      .then((links) => setShortest(links ? { state: 'done', links } : { state: 'none' }))
+      .then((links) => setShortest(links ? { state: 'done', routes: [links], more: 'idle' } : { state: 'none' }))
       .catch(() => setShortest({ state: 'none' }));
+  };
+
+  /** One more route that shares no middle Player with the ones already shown. */
+  const another = async () => {
+    if (!chain || shortest?.state !== 'done') return;
+    const { routes } = shortest;
+    setShortest({ ...shortest, more: 'loading' });
+    try {
+      const links = await loadShortest(chain.start, chain.end, middles(routes));
+      // A direct handshake has no middle to avoid, so it would come back again.
+      const fresh = links && links.length > 1;
+      setShortest({ state: 'done', routes: fresh ? [...routes, links] : routes, more: fresh ? 'idle' : 'none' });
+    } catch {
+      setShortest({ state: 'done', routes, more: 'none' });
+    }
   };
 
   const add = async (player: Player) => {
@@ -136,7 +158,7 @@ const ChainPage = () => {
   };
 
   const solved = chain ? isSolved(chain) : false;
-  const best = shortest?.state === 'done' ? shortest.links.length : null;
+  const best = shortest?.state === 'done' ? shortest.routes[0].length : null;
 
   return (
     <div className={css.page}>
@@ -277,16 +299,37 @@ const ChainPage = () => {
                     : `The shortest takes ${best}. Yours took ${steps(chain)}.`
                   : `The shortest chain takes ${best} handshakes.`}
               </h2>
-              <ol className={css.chain}>
-                {shortest.links.map((link, i) => (
-                  <ChainRow
-                    key={link.player.player_id}
-                    link={link}
-                    index={i + 1}
-                    from={(i === 0 ? chain.start : shortest.links[i - 1].player).name}
-                  />
-                ))}
-              </ol>
+              {shortest.routes.map((links, r) => (
+                <div key={links.map((l) => l.player.player_id).join('-')} className={css.route}>
+                  {r > 0 && (
+                    <h3 className={css.routeTitle}>
+                      Route {r + 1}: {links.length} handshakes
+                    </h3>
+                  )}
+                  <ol className={css.chain}>
+                    {links.map((link, i) => (
+                      <ChainRow
+                        key={link.player.player_id}
+                        link={link}
+                        index={i + 1}
+                        from={(i === 0 ? chain.start : links[i - 1].player).name}
+                      />
+                    ))}
+                  </ol>
+                </div>
+              ))}
+              {shortest.more === 'none' ? (
+                <p className={css.muted}>No other route without the players above.</p>
+              ) : (
+                <button
+                  type="button"
+                  className={css.secondary}
+                  onClick={another}
+                  disabled={shortest.more === 'loading'}
+                >
+                  {shortest.more === 'loading' ? 'Looking for another route…' : 'Show another route'}
+                </button>
+              )}
             </>
           )}
           <button type="button" className={css.primary} onClick={randomPair} disabled={busy}>

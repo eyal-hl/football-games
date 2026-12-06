@@ -49,6 +49,13 @@ export const fetchHistory = (playerId: string | number) =>
 export const fetchConnection = (a: number, b: number) =>
   get<Connection[]>('/games/connect_players/connection_details', { player1: String(a), player2: String(b) });
 
-/** The shortest chain of Teammates from `a` to `b`, both included; empty if there is none. */
-export const fetchPath = (a: number, b: number) =>
-  get<Player[]>('/games/connect_players/path', { player1: String(a), player2: String(b) });
+/**
+ * The shortest chain of Teammates from `a` to `b`, both included, never stepping through `avoid`;
+ * empty if there is none.
+ */
+export const fetchPath = (a: number, b: number, avoid: number[] = []) =>
+  get<Player[]>('/games/connect_players/path', {
+    player1: String(a),
+    player2: String(b),
+    players_to_ignore: avoid.join(','),
+  });
