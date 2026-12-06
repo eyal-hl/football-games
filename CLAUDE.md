@@ -7,7 +7,7 @@ Football Explorer: football trivia games (Grid Game, Connections Game) built on 
 | Path | What it is |
 | --- | --- |
 | `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
-| `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. |
+| `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` (Service → DataManager) → `models/`, and `schemas/` holds the response shapes. The game logic is in `services/games/`. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. |
 | `Front/` | React 18 + Vite + TypeScript + MUI. Each page is in `src/Components/<Page>/`. API calls are in `src/utils/api.ts`. Grid Presets are in `src/utils/defaultPresets.json`. |
 | `scraper/` | Transfermarkt scraper that writes `db.db`. It's a script, not a CLI: you choose which step runs by editing the calls at the bottom of `main.py`. |
 | `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
@@ -31,12 +31,15 @@ npm install
 npm run dev
 ```
 
-Checks. There are no automated tests yet:
+Checks:
 
 ```
+cd Back && pip install -r requirements-dev.txt && python -m pytest   # in-memory SQLite fixture, see tests/conftest.py
 cd Front && npm run lint      # must pass with 0 warnings
 cd Front && npm run build     # runs tsc, so type errors fail the build
 ```
+
+The backend tests build a tiny hand-made world in `Back/tests/conftest.py`. Add rows there and test through the module's interface rather than against `db.db`.
 
 Quick backend smoke test, without starting a server (from `Back/`):
 

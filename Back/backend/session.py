@@ -32,7 +32,7 @@ async def create_session() -> Iterator[Session]:
         yield session
         await session.commit()
     except Exception:
-        session.rollback()
+        await session.rollback()
         raise
     finally:
         await session.close()

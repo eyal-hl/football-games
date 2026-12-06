@@ -9,6 +9,7 @@ from models.teams import TeamModel
 from models.special_team import SpecialTeamModel
 from models.specials import SpecialsModel
 from schemas.players import PlayersSlimSchema
+from services.teammates import teammates_of
 from services.base import (
     BaseDataManager,
     BaseService,
@@ -45,8 +46,6 @@ class GridDataManager(BaseDataManager):
         pl = aliased(PlayerModel)
         pt1 = aliased(PlayerTeamModel)
         pt2 = aliased(PlayerTeamModel)
-        pt3 = aliased(PlayerTeamModel)
-        pt4 = aliased(PlayerTeamModel)
         tm1 = aliased(TeamModel)
         tm2 = aliased(TeamModel)
         st1 = aliased(SpecialTeamModel)
@@ -70,31 +69,20 @@ class GridDataManager(BaseDataManager):
                         .where(and_(get_where_clause(type1, value1, pt1, tm1, st1),
                                     get_where_clause(type2, value2, pt2, tm2, st2))))
             case ('nationality', 'player'):
-                stmt = (select(pl).join(pt1, onclause=pt1.player_id == pl.player_id)
-                        .join(pt2, onclause=and_(pt1.team_id == pt2.team_id, pt1.year == pt2.year))
-                        .where(and_(pl.nationality == value1, pt2.player_id == value2)))
+                stmt = select(pl).where(pl.nationality == value1,
+                                        pl.player_id.in_(select(teammates_of(int(value2)).c.player_id)))
             case ('team' | 'league' | 'title' | 'manager', 'player'):
-                stmt = (select(pl).where(pl.player_id != value2).join(pt1, onclause=pt1.player_id == pl.player_id)
-                        .join(pt2, onclause=pt1.player_id == pt2.player_id)
-                        .join(pt3,
-                              onclause=and_(pt2.team_id == pt3.team_id, pt2.year == pt3.year,
-                                            pt3.player_id == value2))
+                stmt = (select(pl).join(pt1, onclause=pt1.player_id == pl.player_id)
                         .join(tm1, onclause=pt1.team_id == tm1.team_id)
                         .outerjoin(st1, onclause=and_(pt1.team_id == st1.team_id, pt1.year == st1.year))
-                        .where(get_where_clause(type1, value1, pt1, tm1, st1))
-                        )
+                        .where(get_where_clause(type1, value1, pt1, tm1, st1),
+                               pl.player_id.in_(select(teammates_of(int(value2)).c.player_id))))
             case ('player', 'player'):
-                stmt = (select(pl).where(and_(pl.player_id != value1, pl.player_id != value2)).join(pt1,
-                                                                                                    onclause=pt1.player_id == pl.player_id)
-                        .join(pt2,
-                              onclause=pt1.player_id == pt2.player_id)
-                        .join(pt3,
-                              onclause=and_(pt1.team_id == pt3.team_id, pt1.year == pt3.year, pt3.player_id == value1))
-                        .join(pt4,
-                              onclause=and_(pt2.team_id == pt4.team_id, pt2.year == pt4.year, pt4.player_id == value2)))
+                stmt = select(pl).where(pl.player_id.in_(select(teammates_of(int(value1)).c.player_id)),
+                                        pl.player_id.in_(select(teammates_of(int(value2)).c.player_id)))
             case _:
                 print('error', type1, type2, value1, value2)
-                raise 'error'
+                raise ValueError(f'Unsupported Criterion pair: {type1}, {type2}')
 
         for model in await self.get_all(stmt.distinct()):
             schemas.append(PlayersSlimSchema(**model.to_dict()))

@@ -1,0 +1,56 @@
+"""Shared fixtures: an in-memory SQLite database with a tiny, hand-built football world.
+
+Squads (Team, Season: Players):
+    A 2010: 1, 2        A 2011: 2, 3        A 2012: 2, 3
+    B 2012: 3, 4        D 2013: 4, 5        B 2015: 1, 6
+    C 2014: 6, 5        E 2016: 2, 3
+
+Shortest Path 1 -> 5 is 1-6-5. Without Team C or Player 6 it is 1-2-3-4-5.
+"""
+import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
+
+from models.base import SQLModel
+from models.leagues import LeagueModel
+from models.player_team import PlayerTeamModel
+from models.players import PlayerModel
+from models.special_team import SpecialTeamModel
+from models.specials import SpecialsModel
+from models.teams import TeamModel
+
+SQUADS = {
+    ("a", 2010): [1, 2],
+    ("a", 2011): [2, 3],
+    ("a", 2012): [2, 3],
+    ("b", 2012): [3, 4],
+    ("d", 2013): [4, 5],
+    ("b", 2015): [1, 6],
+    ("c", 2014): [6, 5],
+    ("e", 2016): [2, 3],
+}
+NATIONALITY = {1: "Argentina", 2: "Argentina", 3: "Spain", 4: "Spain", 5: "Brazil", 6: "Argentina"}
+
+
+@pytest.fixture
+async def session():
+    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool)
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
+    factory = async_sessionmaker(bind=engine, expire_on_commit=False)
+    async with factory() as s:
+        s.add(LeagueModel(league_id="l1", name="League One", img_ref=""))
+        for t in "abcde":
+            s.add(TeamModel(team_id=t, name=f"Team {t.upper()}", league_id="l1", ref="", img_ref=""))
+        for pid, nat in NATIONALITY.items():
+            s.add(PlayerModel(player_id=pid, name=f"P{pid}", name_unaccented=f"P{pid}", ref="", img_ref="",
+                              nationality=nat, birth_date=None))
+        for (team, season), players in SQUADS.items():
+            for pid in players:
+                s.add(PlayerTeamModel(player_id=pid, team_id=team, year=season, player_number=None,
+                                      age_at_club=None, position=None))
+        s.add(SpecialsModel(special_id="boss", name="The Boss", ref="", img_ref="", type="manager"))
+        s.add(SpecialTeamModel(special_id="boss", team_id="b", year=2012))
+        await s.commit()
+        yield s
+    await engine.dispose()
