@@ -19,6 +19,63 @@
   max-width: 34rem;
 }
 
+.easy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  color: var(--chalk-dim);
+  cursor: pointer;
+}
+
+.easy input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--foil);
+}
+
+/* Easy mode: the clubs under each name, as small crest chips. */
+.clubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 4px;
+  font-size: 0.8125rem;
+  color: var(--chalk);
+  background: rgb(255 255 255 / 0.07);
+  border-radius: 999px;
+}
+
+.club img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.clubYears {
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.clubsNote {
+  font-size: 0.8125rem;
+  color: var(--chalk-dim);
+}
+
+.target {
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line);
+}
+
 /* The round: two stickers facing each other. */
 .pair {
   display: flex;

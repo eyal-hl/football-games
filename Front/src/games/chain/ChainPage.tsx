@@ -4,6 +4,7 @@ import { Connection, Player } from '../../api/types';
 import famous from '../../data/famousPlayers.json';
 import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
+import ClubList from './ClubList';
 import { Chain, ChainPlayer, Link, extend, isSolved, last, newChain, steps, undo } from './chain';
 import css from './ChainPage.module.css';
 
@@ -20,6 +21,8 @@ const clubs = (via: Connection[]) => via.map((c) => `${c.team_name}, ${c.years}`
 
 type Shortest = { state: 'loading' } | { state: 'none' } | { state: 'done'; links: Link[] };
 
+const EASY_KEY = 'chainEasyMode';
+
 type Note = { kind: 'bad' | 'good' | 'plain'; text: string } | null;
 
 /** The shortest chain with the clubs of each handshake. */
@@ -30,7 +33,7 @@ const loadShortest = async (a: ChainPlayer, b: ChainPlayer): Promise<Link[] | nu
   return path.slice(1).map((player, i) => ({ player, via: vias[i] }));
 };
 
-const ChainRow = ({ link, from, index }: { link: Link; from: string; index: number }) => (
+const ChainRow = ({ link, from, index, easy }: { link: Link; from: string; index: number; easy?: boolean }) => (
   <li className={css.row}>
     <span className={css.step} aria-hidden="true">
       {index}
@@ -41,6 +44,7 @@ const ChainRow = ({ link, from, index }: { link: Link; from: string; index: numb
       <span className={css.via}>
         With {from} at {clubs(link.via)}
       </span>
+      {easy && <ClubList playerId={link.player.player_id} />}
     </div>
   </li>
 );
@@ -52,6 +56,12 @@ const ChainPage = () => {
   const [shortest, setShortest] = useState<Shortest | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
   const [customFrom, setCustomFrom] = useState<Player | null>(null);
+  const [easy, setEasy] = useState(() => localStorage.getItem(EASY_KEY) === '1');
+
+  const toggleEasy = (on: boolean) => {
+    setEasy(on);
+    localStorage.setItem(EASY_KEY, on ? '1' : '0');
+  };
 
   const start = (a: ChainPlayer, b: ChainPlayer) => {
     setChain(newChain(a, b));
@@ -135,6 +145,10 @@ const ChainPage = () => {
         <p className={css.lede}>
           Link the two players through teammates. Each player you add must have shared a squad with the one before.
         </p>
+        <label className={css.easy}>
+          <input type="checkbox" checked={easy} onChange={(e) => toggleEasy(e.target.checked)} />
+          Easy mode: show every player's clubs
+        </label>
       </div>
 
       {chain && (
@@ -176,6 +190,7 @@ const ChainPage = () => {
             <div className={css.rowText}>
               <span className={css.rowName}>{chain.start.name}</span>
               <span className={css.via}>Start</span>
+              {easy && <ClubList playerId={chain.start.player_id} />}
             </div>
           </li>
           {chain.links.map((link, i) => (
@@ -184,6 +199,7 @@ const ChainPage = () => {
               link={link}
               index={i + 1}
               from={(i === 0 ? chain.start : chain.links[i - 1].player).name}
+              easy={easy}
             />
           ))}
           {!solved && (
@@ -199,6 +215,19 @@ const ChainPage = () => {
                   onPick={add}
                   hint={busy ? 'Checking…' : `Reach ${chain.end.name} to finish.`}
                 />
+              </div>
+            </li>
+          )}
+          {!solved && easy && (
+            <li className={`${css.row} ${css.target}`}>
+              <span className={css.step} aria-hidden="true">
+                ★
+              </span>
+              <Sticker name={chain.end.name} image={chain.end.img_ref} size="small" />
+              <div className={css.rowText}>
+                <span className={css.rowName}>{chain.end.name}</span>
+                <span className={css.via}>Target</span>
+                <ClubList playerId={chain.end.player_id} />
               </div>
             </li>
           )}
