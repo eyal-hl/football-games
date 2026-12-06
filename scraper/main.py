@@ -673,6 +673,42 @@ def scrape_missing_squads():
             print(f"{i}/{len(missing)} squads")
 
 
+def refresh_recent_squads(seasons=2):
+    """Re-scrape the Squads of the latest Seasons, to pick up Players who joined after the last scrape.
+
+    Only adds Squad Memberships (INSERT OR IGNORE); nobody is removed. Resumable via scrapeLog.
+    """
+    cursor.execute("SELECT max(year) FROM teamSeason")
+    latest = cursor.fetchone()[0]
+    first = latest - seasons + 1
+    cursor.execute("""
+        SELECT ts.team_id, ts.year, t.ref FROM (
+            SELECT team_id, year FROM teamSeason WHERE year >= ?
+            UNION SELECT team_id, year FROM playerTeam WHERE year >= ?
+        ) ts JOIN teams t ON t.team_id = ts.team_id
+        ORDER BY ts.year DESC, ts.team_id""", (first, first))
+    todo = cursor.fetchall()
+    print(len(todo), f"Team-Seasons to refresh ({first}-{latest})")
+    for i, (team_id, year, ref) in enumerate(todo, 1):
+        page = f"refresh:{team_id}:{year}"
+        if logged(page) is not None:
+            continue
+        cursor.execute("SELECT count(*) FROM playerTeam WHERE team_id = ? AND year = ?", (team_id, year))
+        before = cursor.fetchone()[0]
+        output = get_players_from_squad(ref.rsplit("/", 1)[0] + "/", year, team_id)
+        if output == "Error":
+            log(page, -1)
+        else:
+            players, player_teams = output
+            insert_players_to_players_table(cursor, players)
+            insert_player_team_to_player_team_table(cursor, player_teams)
+            cursor.execute("SELECT count(*) FROM playerTeam WHERE team_id = ? AND year = ?", (team_id, year))
+            log(page, cursor.fetchone()[0] - before)  # how many Players were new
+        conn.commit()
+        if i % 50 == 0:
+            print(f"{i}/{len(todo)} squads refreshed")
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -682,6 +718,7 @@ if __name__ == "__main__":
         "specials": update_special_team,
         "league-seasons": scrape_league_seasons,
         "missing-squads": scrape_missing_squads,
+        "refresh-squads": refresh_recent_squads,  # re-scrape the latest 2 Seasons for late transfers
     }
     parser = argparse.ArgumentParser(description="Scrape Transfermarkt into db.db. Run from the scraper/ folder.")
     parser.add_argument("steps", nargs="+", choices=steps)
