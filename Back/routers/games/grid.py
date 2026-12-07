@@ -41,14 +41,16 @@ class MatchingSchema(BaseModel):
 
 
 @router.get("/matching", response_model=MatchingSchema)
-async def get_matching(ref: List[str] = Query(default=[], description="Every Criterion to satisfy, 'kind:code', repeated"),
+async def get_matching(ref: List[str] = Query(default=[], description="Criteria to satisfy, 'kind:code', repeated"),
+                       must: List[str] = Query(default=[], description="Criteria every Player must satisfy, whatever at_least says"),
                        limit: int = Query(default=200, le=1000),
-                       at_least: Optional[int] = Query(default=None, ge=1, description="Meet only this many of them"),
+                       at_least: Optional[int] = Query(default=None, ge=1, description="Meet only this many of `ref`"),
                        session: AsyncSession = Depends(create_session)):
-    """Players who satisfy every given Criterion, or `at_least` of them (in any Seasons): the count, and the
-    first `limit` (most Criteria met first, then best-known)."""
+    """Players who satisfy every `must` Criterion and every `ref` Criterion, or `at_least` of the `ref` ones (in any
+    Seasons): the count, and the first `limit` (most Criteria met first, then best-known)."""
     try:
-        result = await criteria.matching(session, [criteria.parse_ref(r) for r in ref], limit, at_least)
+        result = await criteria.matching(session, [criteria.parse_ref(r) for r in ref], limit, at_least,
+                                         [criteria.parse_ref(m) for m in must])
     except criteria.InvalidCriterion as e:
         raise HTTPException(status_code=400, detail=str(e))
     return MatchingSchema(total=result.total, players=[PlayersSlimSchema(**p.to_dict()) for p in result.players],

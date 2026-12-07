@@ -38,6 +38,19 @@ const EXAMPLES: { label: string; refs: string[] }[] = [
   { label: 'Teammates of both Messi and Ronaldo', refs: ['player:28003', 'player:8198'] },
 ];
 
+/** A small padlock: closed when the condition is a must. */
+const Padlock = ({ closed }: { closed: boolean }) => (
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <rect x="3" y="7" width="10" height="8" rx="1.5" fill="currentColor" />
+    <path
+      d={closed ? 'M5 7V5a3 3 0 0 1 6 0v2' : 'M5 7V5a3 3 0 0 1 5.8-1'}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    />
+  </svg>
+);
+
 type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'done'; matching: Matching };
 
 /** Players who meet every condition, each at any point in their career. The conditions live in the URL. */
@@ -48,19 +61,40 @@ const CombosPage = () => {
     .map(toRef)
     .filter((r): r is CriterionRef => r !== null);
   const key = refs.map(fromRef).join('|');
-  // How many of the conditions a player must meet: all of them unless the URL says fewer.
-  const need = Math.min(Number(params.get('n')) || refs.length, refs.length);
+  // Locked conditions are musts; the "at least" count is over the others.
+  const locked = new Set(params.getAll('m').filter((m) => key.split('|').includes(m)));
+  const optional = refs.filter((r) => !locked.has(fromRef(r)));
+  // How many of the unlocked conditions a player must meet: all of them unless the URL says fewer.
+  const need = Math.min(Number(params.get('n')) || optional.length, optional.length);
+  const lockKey = [...locked].sort().join('|');
   const [shown, setShown] = useState<Criterion[]>([]);
   const [load, setLoad] = useState<Load | null>(null);
   const [career, setCareer] = useState<Player | null>(null);
 
-  const setRefs = (next: string[], n = need) =>
-    setParams(next.length ? { c: next, ...(n < next.length ? { n: String(n) } : {}) } : {}, { replace: false });
+  const write = (next: string[], lockedNext: Set<string>, n: number) => {
+    const keep = [...lockedNext].filter((m) => next.includes(m));
+    const free = next.length - keep.length;
+    setParams(
+      next.length ? { c: next, ...(keep.length ? { m: keep } : {}), ...(n < free ? { n: String(n) } : {}) } : {},
+      {
+        replace: false,
+      }
+    );
+  };
+  const setRefs = (next: string[], n = need) => write(next, locked, n);
+  const toggleLock = (ref: string) => {
+    const next = new Set(locked);
+    if (next.has(ref)) next.delete(ref);
+    else next.add(ref);
+    write(refs.map(fromRef), next, need);
+  };
   const add = (ref: string) => !key.split('|').includes(ref) && setRefs([...refs.map(fromRef), ref]);
   const remove = (ref: string) => setRefs(refs.map(fromRef).filter((r) => r !== ref));
 
   useEffect(() => {
     const asked = key ? (key.split('|').map(toRef) as CriterionRef[]) : [];
+    const musts = lockKey ? lockKey.split('|') : [];
+    const free = asked.filter((r) => !musts.includes(fromRef(r)));
     if (!asked.length) {
       setShown([]);
       setLoad(null);
@@ -69,7 +103,12 @@ const CombosPage = () => {
     const controller = new AbortController();
     fetchCriteria(asked).then(setShown, () => undefined);
     setLoad({ state: 'loading' });
-    fetchMatching(asked, controller.signal, need < asked.length ? need : undefined)
+    fetchMatching(
+      free,
+      controller.signal,
+      need < free.length ? need : undefined,
+      asked.filter((r) => musts.includes(fromRef(r)))
+    )
       .then((matching) => setLoad({ state: 'done', matching }))
       .catch(
         (e) =>
@@ -77,13 +116,13 @@ const CombosPage = () => {
           setLoad({
             state: 'error',
             message:
-              need === asked.length && asked.filter((r) => r.type === 'nationality').length > 1
+              need === free.length && asked.filter((r) => r.type === 'nationality').length > 1
                 ? 'A player has only one country here. Remove one of them.'
                 : "Search isn't answering. Is the backend running?",
           })
       );
     return () => controller.abort();
-  }, [key, need]);
+  }, [key, need, lockKey]);
 
   const total = load?.state === 'done' ? load.matching.total : null;
 
@@ -102,7 +141,19 @@ const CombosPage = () => {
           {shown.map((c, i) => (
             <li key={fromRef(c)} className={css.conditionItem}>
               {i > 0 && <span className={css.and}>and </span>}
-              <span className={css.condition}>
+              <span className={`${css.condition} ${locked.has(fromRef(c)) ? css.locked : ''}`}>
+                {shown.length >= 2 && (
+                  <button
+                    type="button"
+                    className={css.lock}
+                    aria-pressed={locked.has(fromRef(c))}
+                    onClick={() => toggleLock(fromRef(c))}
+                    title={locked.has(fromRef(c)) ? 'A must. Tap to make it optional' : 'Tap to make it a must'}
+                    aria-label={`${READS[c.type]} ${c.name} is a must`}
+                  >
+                    <Padlock closed={locked.has(fromRef(c))} />
+                  </button>
+                )}
                 {c.image ? (
                   <img src={c.image} alt="" className={c.type === 'manager' || c.type === 'player' ? css.round : ''} />
                 ) : (
@@ -126,18 +177,23 @@ const CombosPage = () => {
         </ul>
       )}
 
-      {refs.length >= 2 && (
+      {optional.length >= 2 && (
         <label className={css.need}>
-          Show players who meet
+          {locked.size > 0
+            ? `Must meet the locked ${locked.size === 1 ? 'one' : locked.size}, and`
+            : 'Show players who meet'}
           <select value={need} onChange={(e) => setRefs(refs.map(fromRef), Number(e.target.value))}>
-            {Array.from({ length: refs.length }, (_, i) => refs.length - i).map((n) => (
+            {Array.from({ length: optional.length }, (_, i) => optional.length - i).map((n) => (
               <option key={n} value={n}>
-                {n === refs.length ? `all ${n}` : `at least ${n}`}
+                {n === optional.length ? `all ${n}` : `at least ${n}`}
               </option>
             ))}
           </select>
-          of these
+          {locked.size > 0 ? `of the other ${optional.length}` : 'of these'}
         </label>
+      )}
+      {refs.length >= 3 && locked.size === 0 && need < optional.length && (
+        <p className={css.hint}>Tap the lock on a condition to make it a must, whatever the count says.</p>
       )}
 
       <section className={css.adders} aria-label="Add a condition">
@@ -179,7 +235,7 @@ const CombosPage = () => {
               {total === null
                 ? 'Looking…'
                 : total === 0
-                  ? need < refs.length
+                  ? need < optional.length
                     ? `Nobody meets ${need} of those`
                     : 'Nobody fits all of that'
                   : total === 1
@@ -194,7 +250,7 @@ const CombosPage = () => {
           {load?.state === 'done' && load.matching.total > load.matching.players.length && (
             <p className={css.muted}>
               The first {load.matching.players.length}
-              {need < refs.length ? ', most conditions met first, then best known' : ', best known first'}.
+              {need < optional.length ? ', most conditions met first, then best known' : ', best known first'}.
             </p>
           )}
           {load?.state === 'done' && load.matching.total === 0 && (
@@ -210,7 +266,8 @@ const CombosPage = () => {
                       <span className={css.name}>{p.name}</span>
                       <span className={css.detail}>
                         {[
-                          need < refs.length && `${load.matching.met[i]} of ${refs.length}`,
+                          need < optional.length &&
+                            `${load.matching.met[i]} of ${optional.length}${locked.size ? ' others' : ''}`,
                           p.birth_date && `b. ${p.birth_date.slice(0, 4)}`,
                         ]
                           .filter(Boolean)

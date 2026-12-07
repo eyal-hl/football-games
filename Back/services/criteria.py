@@ -94,25 +94,29 @@ class Matching:
 
 
 async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None,
-                   at_least: Optional[int] = None) -> Matching:
-    """Players who satisfy at least `at_least` of the Criteria in `refs` (all of them by default); each
-    Criterion may be met in a different Season. `limit` caps the list, not `total`."""
-    if not refs:
+                   at_least: Optional[int] = None, must: Optional[List[Ref]] = None) -> Matching:
+    """Players who satisfy every Criterion in `must`, and at least `at_least` of the Criteria in `refs` (all of
+    them by default). Each Criterion may be met in a different Season. `met[i]` counts the `refs` Criteria
+    players[i] meets (not the musts). `limit` caps the list, not `total`."""
+    must = list(must or [])
+    if not refs and not must:
         raise InvalidCriterion("Give at least one Criterion")
     need = len(refs) if at_least is None else max(1, min(at_least, len(refs)))
     if need == len(refs):
-        _check_compatible(refs)
-        ids = _ids(refs)
+        _check_compatible(must + refs)
+        ids = _ids(must + refs)
         total = await session.scalar(select(func.count()).select_from(ids.subquery()))
         stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
                 .order_by(*best_known_first(), PlayerModel.name).limit(limit))
         players = list((await session.scalars(stmt)).all())
         return Matching(total=total or 0, players=players, met=[len(refs)] * len(players))
 
-    # One row per (Player, Criterion met), then keep the Players with enough rows.
+    _check_compatible(must)
+    # One row per (Player, optional Criterion met), then keep the Players with enough rows who meet every must.
     hits = union_all(*(_satisfying(r).distinct() for r in refs)).subquery()
-    met = func.count().label("met")
-    counts = select(hits.c[0].label("player_id"), met).group_by(hits.c[0]).having(func.count() >= need).subquery()
+    counts = (select(hits.c[0].label("player_id"), func.count().label("met"))
+              .where(*(hits.c[0].in_(_satisfying(m)) for m in must))
+              .group_by(hits.c[0]).having(func.count() >= need).subquery())
     total = await session.scalar(select(func.count()).select_from(counts))
     stmt = (select(PlayerModel, counts.c.met).join(counts, counts.c.player_id == PlayerModel.player_id)
             .order_by(counts.c.met.desc(), *best_known_first(), PlayerModel.name).limit(limit))

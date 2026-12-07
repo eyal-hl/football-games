@@ -49,13 +49,24 @@ export const fetchCatalogue = () => {
 };
 
 /**
- * Players who satisfy every Criterion, or `atLeast` of them (each in any Season): the count, and the first
- * `limit`, most Criteria met first, then best-known.
+ * Players who satisfy every `must` Criterion and every one of `refs`, or `atLeast` of `refs` (each in any
+ * Season): the count, and the first `limit`, most Criteria met first, then best-known.
  */
-export const fetchMatching = (refs: CriterionRef[], signal?: AbortSignal, atLeast?: number, limit = 200) =>
+export const fetchMatching = (
+  refs: CriterionRef[],
+  signal?: AbortSignal,
+  atLeast?: number,
+  must: CriterionRef[] = [],
+  limit = 200
+) =>
   get<Matching>(
     '/games/grid/matching',
-    { ref: refs.map(ref), limit: String(limit), ...(atLeast ? { at_least: String(atLeast) } : {}) },
+    {
+      ref: refs.map(ref),
+      must: must.map(ref),
+      limit: String(limit),
+      ...(atLeast ? { at_least: String(atLeast) } : {}),
+    },
     signal
   );
 

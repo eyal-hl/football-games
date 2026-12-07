@@ -122,3 +122,15 @@ async def test_at_least_allows_criteria_that_cannot_all_hold(session):
     # Two Nationalities can't both hold, but "one of them" can.
     result = await criteria.matching(session, [("nationality", "Spain"), ("nationality", "Brazil")], at_least=1)
     assert {p.player_id for p in result.players} == {3, 4, 5}
+
+
+async def test_musts_hold_whatever_at_least_says(session):
+    # Must be Argentine (1, 2, 6), and play for one of A, C: 1 and 2 (A), 6 (C).
+    result = await criteria.matching(session, [("team", "a"), ("team", "c")], at_least=1,
+                                     must=[("nationality", "Argentina")])
+    assert {p.player_id for p in result.players} == {1, 2, 6}
+    # Without the must, 3 (A) and 5 (C) would fit too.
+    assert (await criteria.matching(session, [("team", "a"), ("team", "c")], at_least=1)).total == 5
+    # Only musts: every one of them.
+    only = await criteria.matching(session, [], must=[("nationality", "Argentina"), ("team", "b")])
+    assert {p.player_id for p in only.players} == {1, 6}

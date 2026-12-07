@@ -53,7 +53,9 @@ a slot opens everyone who fits, best-known first, marking the ones you found.
 stickers. To keep many options calm: three fields show, the rest sit under "More filters"; the
 search is read back as one sentence ("Goalkeepers in the Premier League in 2003/04"); an empty page
 offers a few ready-made questions instead of a blank form. Combos shows each condition as a card that
-reads like speech ("Played for Chelsea", "Won the Champions League"), joined by "and".
+reads like speech ("Played for Chelsea", "Won the Champions League"), joined by "and". Each card has a
+padlock: locked means a must, and "at least N" counts only the unlocked ones, read back as "Must meet
+the locked one, and at least 1 of the other 3".
 
 ## Principles
 
