@@ -2,6 +2,7 @@
 
     python scripts/db_release.py fetch      # download the latest data release into ./db.db
     python scripts/db_release.py publish    # snapshot ./db.db and publish it as a new data release
+    python scripts/db_release.py count      # what ./db.db holds, as one line (to tell if a scrape added anything)
 
 Needs the `gh` CLI, signed in (or GH_TOKEN set, as in GitHub Actions).
 `publish` takes a consistent snapshot, so it is safe while the scraper is writing.
@@ -60,6 +61,13 @@ def publish(db: Path) -> None:
         print(f"Published {tag} ({packed.stat().st_size >> 20} MB compressed)")
 
 
+def count(db: Path) -> None:
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    print("/".join(str(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+                   for table in ("playerTeam", "teamSeason", "specialTeam", "players")))
+    conn.close()
+
+
 def fetch(db: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         gh("release", "download", "--pattern", ASSET, "--dir", tmp)
@@ -70,10 +78,10 @@ def fetch(db: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["fetch", "publish"])
+    parser.add_argument("action", choices=["fetch", "publish", "count"])
     parser.add_argument("--db", type=Path, default=DB)
     args = parser.parse_args()
     try:
-        (publish if args.action == "publish" else fetch)(args.db)
+        {"fetch": fetch, "publish": publish, "count": count}[args.action](args.db)
     except subprocess.CalledProcessError as e:
         sys.exit(f"gh failed: {e.stderr.strip()}")

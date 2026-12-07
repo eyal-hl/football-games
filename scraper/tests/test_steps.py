@@ -1,5 +1,6 @@
 """The scrape steps, with a fake fetch serving saved pages and an in-memory Store."""
 import sqlite3
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -84,8 +85,12 @@ def test_missing_squads_then_refresh(store):
     steps.missing_squads(fetch, store)
     assert len(fetch.calls) == 1
 
-    steps.refresh_squads(fetch, store, seasons=1)
-    assert store.logged("refresh:real_madrid:2023") == 0  # nobody new
+    steps.refresh_squads(fetch, store, seasons=1, today=date(2026, 12, 7))
+    assert store.logged("refresh-2026-W50:real_madrid:2023") == 0  # nobody new
+    # A week later the same page is fetched again.
+    calls = len(fetch.calls)
+    steps.refresh_squads(fetch, store, seasons=1, today=date(2026, 12, 14))
+    assert len(fetch.calls) > calls
     assert store.squad_size("real_madrid", 2023) == 37
 
 

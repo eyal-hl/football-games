@@ -1,0 +1,60 @@
+# Weekly data refresh: fetch the latest data Release, scrape what changed on Transfermarkt, publish a new
+# Release if anything was added, then redeploy so the site serves it. Free: the repo is public, so Actions
+# minutes cost nothing, and the scraper stays polite (one request at a time, see scraper/fetch.py).
+#
+# What it scrapes: new League Seasons (a new season's tables), the latest 2 Seasons' Squads again (late
+# transfers), Squads for any Team-Season still missing one, and the Specials (titles, managers).
+# Run it by hand from Actions > Refresh data > Run workflow.
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays, 03:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+permissions:
+  contents: write # publish the data Release
+  actions: write # start the Deploy workflow
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345 # under GitHub's 6-hour limit; a stopped run resumes next week from scrapeLog
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scraper/requirements.txt
+
+      - name: Fetch the latest data
+        run: python scripts/db_release.py fetch
+
+      - name: Count before
+        run: echo "BEFORE=$(python scripts/db_release.py count)" >> "$GITHUB_ENV"
+
+      - name: Scrape
+        working-directory: scraper
+        run: python -u main.py league-seasons refresh-squads missing-squads specials
+
+      - name: Publish if anything was added
+        id: publish
+        run: |
+          AFTER=$(python scripts/db_release.py count)
+          echo "Squad Memberships: $BEFORE -> $AFTER"
+          if [ "$AFTER" != "$BEFORE" ]; then
+            python scripts/db_release.py publish
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing new; no Release."
+          fi
+
+      - name: Redeploy with the new data
+        if: steps.publish.outputs.published == 'true'
+        run: gh workflow run deploy.yml --ref main

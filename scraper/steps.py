@@ -2,6 +2,7 @@
 
 Tests pass a fake `fetch` that serves saved pages, and a Store over an in-memory database.
 """
+from datetime import date
 from typing import Callable, Optional
 
 import pages
@@ -149,8 +150,11 @@ def missing_squads(fetch: Fetch, store: Store):
     _scrape_squads(fetch, store, store.team_seasons_without_squad(), "squad", "Team-Seasons without a Squad")
 
 
-def refresh_squads(fetch: Fetch, store: Store, seasons: int = 2):
+def refresh_squads(fetch: Fetch, store: Store, seasons: int = 2, today: Optional[date] = None):
     """Re-scrape the latest Seasons' Squads to pick up Players who joined after the last scrape.
-    Only adds Squad Memberships; nobody is removed."""
+    Only adds Squad Memberships; nobody is removed. Logged per ISO week, so each week's run re-fetches
+    every page once, and a run stopped midway resumes where it was that week."""
     first = (store.latest_league_season() or store.latest_season()) - seasons + 1
-    _scrape_squads(fetch, store, store.team_seasons_since(first), "refresh", f"Team-Seasons to refresh (from {first})")
+    week = (today or date.today()).strftime("%G-W%V")
+    _scrape_squads(fetch, store, store.team_seasons_since(first), f"refresh-{week}",
+                   f"Team-Seasons to refresh (from {first})")
