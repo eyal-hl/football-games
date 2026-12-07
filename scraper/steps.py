@@ -10,6 +10,8 @@ from store import Store
 Fetch = Callable[[str], Optional[str]]
 
 OLDEST_SEASON = 1960  # walking a Team's history back stops after a failed page at or before this
+# How many Seasons at the top of a League's walk back may be missing before we give up on it.
+LEADING_GAP = 3
 
 
 def squads(fetch: Fetch, store: Store):
@@ -86,29 +88,32 @@ def league_seasons(fetch: Fetch, store: Store, first_year: int = 1960, last_year
     """Record which League every Team was in, Season by Season (teamSeason).
 
     Walks each League back from `last_year` and stops at the first Season Transfermarkt
-    doesn't have. Teams found this way that weren't known yet are added to `teams`.
+    doesn't have. Up to LEADING_GAP Seasons at the top may be missing (a calendar-year
+    League whose next Season hasn't started), so those are skipped, not taken as the end.
+    Teams found this way that weren't known yet are added to `teams`.
     """
     last_year = last_year or store.latest_season()
     for name, league_id in store.leagues():
         print(f"---------- {name} ----------")
+        found = False
         for year in range(last_year, first_year - 1, -1):
             page = f"league:{league_id}:{year}"
-            done = store.logged(page)
-            if done is not None:
-                if done == 0:
-                    break
-                continue
-            html = fetch(pages.league_path(league_id, year))
-            if html is None:
-                print(f"Could not fetch {page}; will retry next run")
-                continue
-            teams = pages.league_teams(html, league_id, year)
-            store.log(page, len(teams))
-            store.add_teams(teams)
-            store.add_team_seasons(league_id, year, [t.team_id for t in teams])
-            store.commit()
-            print(league_id, year, len(teams), "teams")
-            if not teams:
+            count = store.logged(page)
+            if count is None:
+                html = fetch(pages.league_path(league_id, year))
+                if html is None:
+                    print(f"Could not fetch {page}; will retry next run")
+                    continue
+                teams = pages.league_teams(html, league_id, year)
+                count = len(teams)
+                store.log(page, count)
+                store.add_teams(teams)
+                store.add_team_seasons(league_id, year, [t.team_id for t in teams])
+                store.commit()
+                print(league_id, year, count, "teams")
+            if count:
+                found = True
+            elif found or year <= last_year - LEADING_GAP:
                 break
     store.set_current_leagues()
     store.commit()
@@ -116,7 +121,8 @@ def league_seasons(fetch: Fetch, store: Store, first_year: int = 1960, last_year
 
 def _scrape_squads(fetch: Fetch, store: Store, todo, prefix: str, label: str):
     """Scrape each (team_id, year, ref) Squad once, logging `<prefix>:<team>:<year>` with how many Players were new
-    (-1 if the page failed)."""
+    (-1 if the page has no Squad).
+    A page that can't be fetched isn't logged, so the next run retries it."""
     print(len(todo), label)
     for i, (team_id, year, ref) in enumerate(todo, 1):
         page = f"{prefix}:{team_id}:{year}"
@@ -124,7 +130,10 @@ def _scrape_squads(fetch: Fetch, store: Store, todo, prefix: str, label: str):
             continue
         before = store.squad_size(team_id, year)
         html = fetch(pages.squad_path(ref, year))
-        result = pages.squad(html, team_id, year) if html else None
+        if html is None:
+            print(f"Could not fetch {page}; will retry next run")
+            continue
+        result = pages.squad(html, team_id, year)
         if result is None:
             store.log(page, -1)
         else:

@@ -51,9 +51,19 @@ def _split_league(league_id: str) -> Tuple[str, str]:
     return name, code
 
 
+# Transfermarkt sometimes replaces a League's competition with a new one. From the given Season on,
+# the League is read from its successor's pages but keeps our id, so its Criterion and history stay whole.
+# Argentina: AR1N ended with 2023; since 2024 the top flight is split into Apertura (ARG1) and
+# Clausura, with the same Teams, so the Apertura stands for the Season.
+SUCCESSORS = {"professional_football_league_AR1N": (2024, "torneo-apertura", "ARG1")}
+
+
 def league_path(league_id: str, year: Optional[int] = None) -> str:
     """The League's table of Teams; the current Season unless `year` is given."""
     name, code = _split_league(league_id)
+    successor = SUCCESSORS.get(league_id)
+    if successor and (year is None or year >= successor[0]):
+        _, name, code = successor
     path = f"/{name}/startseite/wettbewerb/{code}"
     return path if year is None else f"{path}/saison_id/{year}"
 

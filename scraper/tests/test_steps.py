@@ -89,14 +89,33 @@ def test_missing_squads_then_refresh(store):
     assert store.squad_size("real_madrid", 2023) == 37
 
 
-def test_a_failed_squad_page_is_logged_and_not_retried(store):
+def test_a_squad_page_that_cannot_be_fetched_is_retried_next_run(store):
     store.conn.execute("INSERT INTO teams VALUES ('Real Madrid', 'x', ?, 'real_madrid', NULL)", (MADRID_REF,))
     store.add_team_seasons("x", 2023, ["real_madrid"])
     fetch = FakeFetch({})
     steps.missing_squads(fetch, store)
+    assert store.logged("squad:real_madrid:2023") is None
+    fetch.site[pages.squad_path(MADRID_REF, 2023)] = page("squad_real_madrid_2023")
     steps.missing_squads(fetch, store)
-    assert store.logged("squad:real_madrid:2023") == -1
-    assert len(fetch.calls) == 1
+    assert store.logged("squad:real_madrid:2023") == 37
+    assert len(fetch.calls) == 2
+
+
+def test_league_seasons_skips_missing_seasons_at_the_top(store):
+    wrong = page("league_MLS1_1980")  # Transfermarkt serves another Season: no table for this one
+    fetch = FakeFetch({
+        pages.league_path("premier_league_GB1", 2012): wrong,
+        pages.league_path("premier_league_GB1", 2011): wrong,
+        pages.league_path("premier_league_GB1", 2010): page("league_GB1_2010"),
+        pages.league_path("premier_league_GB1", 2009): wrong,
+    })
+    steps.league_seasons(fetch, store, last_year=2012)
+    assert rows(store, "SELECT min(year), max(year) FROM teamSeason") == [(2010, 2010)]
+    assert len(fetch.calls) == 4
+
+    fetch.calls.clear()
+    steps.league_seasons(fetch, store, last_year=2012)  # resumes from the log, same answer
+    assert fetch.calls == []
 
 
 def test_specials(store):

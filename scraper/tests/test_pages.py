@@ -79,3 +79,8 @@ def test_manager_spells_skip_assistant_roles():
     spells = pages.manager_spells(page("manager_ten_hag"))
     assert spells[:3] == [Spell("bayer_04_leverkusen", 2025, 2025), Spell("manchester_united", 2022, 2024),
                           Spell("ajax_amsterdam", 2017, 2021)]
+
+
+def test_a_replaced_league_is_read_from_its_successor():
+    assert pages.league_path("professional_football_league_AR1N", 2023) ==         "/professional_football_league/startseite/wettbewerb/AR1N/saison_id/2023"
+    assert pages.league_path("professional_football_league_AR1N", 2024) ==         "/torneo-apertura/startseite/wettbewerb/ARG1/saison_id/2024"
