@@ -59,6 +59,7 @@ The full API docs are at `http://localhost/docs` while the backend is running.
 - Data and code deploy separately. A deploy takes the code at the commit and the **latest data Release**, so committing never ships data. Publish a Release first.
 - Use the `CONTEXT.md` terms in code and prose. In the UI, words follow how fans talk ("slot", "players who fit"); see `Front/DESIGN.md`.
 - `.claude/launch.json` defines `backend` (port 80) and `frontend` (Vite, port 5173) for previewing the app.
+- When Transfermarkt replaces a League's competition (Argentina: AR1N ended in 2023, ARG1 since 2024), add it to `pages.SUCCESSORS` so the League keeps its id and its later Seasons are read from the new pages.
 - A Team's League is per Season: `teamSeason(team_id, year, league_id)`. `teams.league_id` is only the *current* League. Join `teamSeason` for anything Season-specific.
 - In the database and the API, `year` means **Season**: the season's start year (2023 means 2023/24). For calendar-year Leagues (Brazil, MLS, Argentina) it is the year *before* (2024 means the 2025 season).
 - IDs are Transfermarkt URL slugs (`real_madrid`, `premier_league_GB1`). `player_id` is Transfermarkt's numeric player ID.
