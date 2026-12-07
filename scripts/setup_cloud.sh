@@ -288,7 +288,10 @@ else
   gcloud artifacts repositories create football --repository-format=docker \
     --location="$GCP_REGION" --description="Football Explorer images"
 fi
-printf '  %s✓%s services on, registry ready\n' "$GREEN" "$RESET"
+# Each deploy adds a ~200 MB image; keep the last 3 so storage stays inside the free 0.5 GB.
+gcloud artifacts repositories set-cleanup-policies football --location="$GCP_REGION" \
+  --policy=scripts/registry-cleanup.json --no-dry-run >/dev/null
+printf '  %s✓%s services on, registry ready (keeps the last 3 images)\n' "$GREEN" "$RESET"
 
 # ──────────────────────────────────────────────────────────────────────────
 stage "Deploy account"
