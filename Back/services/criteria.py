@@ -2,18 +2,19 @@
 
 A Criterion is a condition a Player can satisfy (see CONTEXT.md). Each kind is defined
 once here, as the set of Players who satisfy it. A Cell's Answers are the Players in both
-sets. The two Criteria may be met in different Seasons.
+sets; `matching` intersects any number of them. Criteria may be met in different Seasons.
 
 Callers identify a Criterion by a reference, `(kind, code)`. This module turns references
 into displayable Criteria and answers Cells. Nothing outside it should know how a kind
 maps to tables, or how Transfermarkt image URLs are sized.
 """
 import json
+from dataclasses import dataclass
 import pathlib
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.leagues import LeagueModel
@@ -73,14 +74,32 @@ async def catalogue(session: AsyncSession) -> List[Criterion]:
     return await resolve(session, refs)
 
 
-async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:
-    """Players who satisfy both Criteria."""
-    if a[0] == b[0] == "nationality" and a[1] != b[1]:
+@dataclass
+class Matching:
+    """Players who satisfy every Criterion in a list: how many in all, and the best-known first."""
+    total: int
+    players: List[PlayerModel]
+
+
+async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None) -> Matching:
+    """Players who satisfy every Criterion in `refs` (each may be met in a different Season).
+    Players with longer careers (more Squad Memberships) come first; `limit` caps the list, not `total`."""
+    if not refs:
+        raise InvalidCriterion("Give at least one Criterion")
+    if len({code for kind, code in refs if kind == "nationality"}) > 1:
         raise InvalidCriterion("A Player has only one Nationality")
-    stmt = (select(PlayerModel)
-            .where(PlayerModel.player_id.in_(_satisfying(a)), PlayerModel.player_id.in_(_satisfying(b)))
-            .order_by(PlayerModel.player_id))
-    return list((await session.scalars(stmt)).all())
+    ids = _ids(refs)
+    total = await session.scalar(select(func.count()).select_from(ids.subquery()))
+    career = (select(func.count()).where(PlayerTeamModel.player_id == PlayerModel.player_id)
+              .correlate(PlayerModel).scalar_subquery())
+    stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
+            .order_by(career.desc(), PlayerModel.name).limit(limit))
+    return Matching(total=total or 0, players=list((await session.scalars(stmt)).all()))
+
+
+async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:
+    """Players who satisfy both Criteria, best-known first."""
+    return (await matching(session, [a, b])).players
 
 
 async def board(session: AsyncSession, rows: List[Ref], cols: List[Ref]) -> List[List[List[int]]]:
@@ -91,15 +110,26 @@ async def board(session: AsyncSession, rows: List[Ref], cols: List[Ref]) -> List
         line = []
         for col in cols:
             try:
-                line.append([p.player_id for p in await answers(session, row, col)])
+                line.append(await _cell_ids(session, row, col))
             except InvalidCriterion:
                 line.append([])
         cells.append(line)
     return cells
 
 
+async def _cell_ids(session: AsyncSession, a: Ref, b: Ref) -> List[int]:
+    if a[0] == b[0] == "nationality" and a[1] != b[1]:
+        raise InvalidCriterion("A Player has only one Nationality")
+    return list((await session.scalars(_ids([a, b]).order_by(PlayerModel.player_id))).all())
+
+
+def _ids(refs: List[Ref]) -> Select:
+    """The ids of Players who satisfy every Criterion in `refs`."""
+    return select(PlayerModel.player_id).where(*(PlayerModel.player_id.in_(_satisfying(r)) for r in refs))
+
+
 async def is_answer(session: AsyncSession, player_id: int, a: Ref, b: Ref) -> bool:
-    return any(p.player_id == player_id for p in await answers(session, a, b))
+    return player_id in await _cell_ids(session, a, b)
 
 
 def _satisfying(ref: Ref) -> Select:

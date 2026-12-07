@@ -65,3 +65,23 @@ async def test_board_answers_every_cell_and_leaves_impossible_cells_empty(sessio
     result = await criteria.board(session, [("team", "b"), ("nationality", "Spain")],
                                   [("player", "2"), ("nationality", "Brazil")])
     assert result == [[[1, 3], []], [[3], []]]
+
+
+async def test_matching_satisfies_every_criterion(session):
+    # Played for A, for B, and with Player 4: only 3.
+    result = await criteria.matching(session, [("team", "a"), ("team", "b"), ("player", "4")])
+    assert result.total == 1 and [p.player_id for p in result.players] == [3]
+
+
+async def test_matching_puts_longer_careers_first_and_limit_keeps_the_total(session):
+    # Argentina: 1 (2 Seasons), 2 (4 Seasons), 6 (2 Seasons).
+    result = await criteria.matching(session, [("nationality", "Argentina")], limit=2)
+    assert result.total == 3
+    assert [p.player_id for p in result.players] == [2, 1]
+
+
+async def test_matching_rejects_two_nationalities_and_no_criteria(session):
+    with pytest.raises(criteria.InvalidCriterion):
+        await criteria.matching(session, [("nationality", "Spain"), ("team", "a"), ("nationality", "Brazil")])
+    with pytest.raises(criteria.InvalidCriterion):
+        await criteria.matching(session, [])

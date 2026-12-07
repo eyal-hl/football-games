@@ -1,5 +1,6 @@
 from typing import List
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +32,23 @@ async def get_board(row: List[str] = Query(default=[], description="Row Criteria
         return await criteria.board(session, [criteria.parse_ref(r) for r in row], [criteria.parse_ref(c) for c in col])
     except criteria.InvalidCriterion as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+class MatchingSchema(BaseModel):
+    total: int
+    players: List[PlayersSlimSchema]
+
+
+@router.get("/matching", response_model=MatchingSchema)
+async def get_matching(ref: List[str] = Query(default=[], description="Every Criterion to satisfy, 'kind:code', repeated"),
+                       limit: int = Query(default=200, le=1000),
+                       session: AsyncSession = Depends(create_session)):
+    """Players who satisfy every given Criterion (in any Seasons): the count, and the best-known `limit` of them."""
+    try:
+        result = await criteria.matching(session, [criteria.parse_ref(r) for r in ref], limit)
+    except criteria.InvalidCriterion as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return MatchingSchema(total=result.total, players=[PlayersSlimSchema(**p.to_dict()) for p in result.players])
 
 
 @router.get("/all_answers", response_model=List[PlayersSlimSchema])

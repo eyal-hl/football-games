@@ -1,17 +1,26 @@
 from typing import List
 
-from sqlalchemy import select, and_, desc, asc
+from sqlalchemy import select, and_, desc, func
 
 from unidecode import unidecode
 from models.player_team import PlayerTeamModel
-from schemas.player_team import PlayerTeamHistorySchema, PlayerTeamSchema, CombinedPlayerTeamSchema
+from schemas.player_team import (PlayerTeamHistorySchema, PlayerTeamSchema, SquadFilters, SquadMatchSchema,
+                                 SquadSearchSchema)
 from models.players import PlayerModel
 from models.teams import TeamModel
 from models.leagues import LeagueModel
 from models.team_season import TeamSeasonModel
 from services.base import BaseDataManager
-from datetime import date
-from utils import format_team_years
+from utils import format_number_ranges, format_team_years
+
+# Transfermarkt's positions, under the four a fan would search by. A position not listed here matches only itself.
+POSITION_GROUPS = {
+    "Goalkeeper": ["Goalkeeper"],
+    "Defender": ["Centre-Back", "Right-Back", "Left-Back", "Defender", "Sweeper"],
+    "Midfielder": ["Central Midfield", "Defensive Midfield", "Attacking Midfield", "Right Midfield",
+                   "Left Midfield", "Midfielder", "Mittelfeld"],
+    "Forward": ["Centre-Forward", "Striker", "Right Winger", "Left Winger", "Second Striker"],
+}
 
 
 class PlayerTeamDataManager(BaseDataManager):
@@ -23,96 +32,51 @@ class PlayerTeamDataManager(BaseDataManager):
             schemas += [PlayerTeamSchema(**model.to_dict())]
         return schemas
 
-    async def search_playerTeams(self, player_id: str, name: str, nationality: str, year: str, player_number: str,
-                                 age_at_club: str,
-                                 position: str, team: str, team_id: str, league: str, league_id: str) -> List[
-            CombinedPlayerTeamSchema]:
-        schemas: List[CombinedPlayerTeamSchema] = []
-        combined_list = []
+    async def search_squads(self, filters: SquadFilters, limit: int = 100) -> SquadSearchSchema:
+        """Players who were in a Squad matching every filter in the same Season: one result per Player and
+        Team, with the matching Seasons. Most recent first. No filters, no results (it would be everyone)."""
+        pt, p, t, ts = PlayerTeamModel, PlayerModel, TeamModel, TeamSeasonModel
         conditions = []
+        if filters.team_id:
+            conditions.append(pt.team_id == filters.team_id)
+        if filters.league_id:
+            conditions.append(ts.league_id == filters.league_id)
+        if filters.year is not None:
+            conditions.append(pt.year == filters.year)
+        if filters.nationality:
+            conditions.append(p.nationality == filters.nationality)
+        if filters.player_number is not None:
+            conditions.append(pt.player_number == filters.player_number)
+        if filters.age_at_club is not None:
+            conditions.append(pt.age_at_club == filters.age_at_club)
+        if filters.position:
+            conditions.append(pt.position.in_(POSITION_GROUPS.get(filters.position, [filters.position])))
+        if filters.name:
+            conditions.append(func.lower(p.name_unaccented).like(f"%{unidecode(filters.name).strip().lower()}%"))
+        if not conditions:
+            return SquadSearchSchema(total=0, results=[])
 
-        # Add conditions based on input values
-        if player_id:
-            conditions.append(PlayerTeamModel.player_id == player_id)
-        if name:
-            conditions.append(PlayerModel.name_unaccented.ilike(
-                '%' + unidecode(name) + '%'))
-
-        if nationality:
-            conditions.append(PlayerModel.nationality.ilike(
-                '%' + nationality + '%'))
-
-        if year:
-            conditions.append(PlayerTeamModel.year.like(year))
-
-        if player_number:
-            conditions.append(
-                PlayerTeamModel.player_number.like(player_number))
-
-        if age_at_club:
-            conditions.append(PlayerTeamModel.age_at_club.like(age_at_club))
-
-        if position:
-            conditions.append(PlayerTeamModel.position.like(position))
-
-        if team:
-            conditions.append(TeamModel.name.ilike('%' + team + "%"))
-
-        if team_id:
-            conditions.append(
-                PlayerTeamModel.team_id.ilike('%' + team_id + "%"))
-
-        if league:
-            conditions.append(LeagueModel.name.ilike('%' + league + "%"))
-
-        if league_id:
-            conditions.append(TeamSeasonModel.league_id.ilike('%' + league_id + "%"))
-
-        # Build the final where clause
-
-        if len(conditions) == 0:
-            return [CombinedPlayerTeamSchema(name='name', nationality='nationality',
-                                             team='name', player_number=0, age_at_club=0,
-                                             position='Attacking Midfield, Central Midfield, Centre-Back, Centre-Forward, Defender, Defensive Midfield, Goalkeeper, Left Midfield, Left Winger, Left-Back, Mittelfeld, Right Midfield, Right Winger, Right-Back, Second Striker, Striker, Sweeper',
-                                             birth_date=date(2001, 4, 3), years="year", league='name',
-                                             team_id='team_id',
-                                             league_id='league_id', player_id=0
-                                             )]
-
-        where_clause = and_(*conditions)
-
-        stmt = (
-            select(PlayerTeamModel, PlayerModel, TeamModel, LeagueModel)
-            .join(PlayerModel, onclause=PlayerTeamModel.player_id == PlayerModel.player_id)
-            .join(TeamModel, onclause=PlayerTeamModel.team_id == TeamModel.team_id)
-            .outerjoin(TeamSeasonModel, onclause=and_(TeamSeasonModel.team_id == PlayerTeamModel.team_id,
-                                                      TeamSeasonModel.year == PlayerTeamModel.year))
-            .outerjoin(LeagueModel, onclause=TeamSeasonModel.league_id == LeagueModel.league_id)
-            .where(where_clause)
-            .order_by(desc(PlayerTeamModel.year), asc(PlayerTeamModel.player_number))
-            .limit(100)
-        )
-        result = await self.session.execute(stmt)
-        for row in result.fetchall():
-            playerTeam: dict = row[0].to_dict()
-            player: dict = row[1].to_dict()
-            team: dict = row[2].to_dict()
-            league = row[3]
-            combined = {'player_id': playerTeam['player_id'], 'team_id': playerTeam['team_id'],
-                        'year': playerTeam['year'],
-                        'player_number': playerTeam['player_number'],
-                        'age_at_club': playerTeam['age_at_club'], 'position': playerTeam['position'],
-                        'name': player['name'], 'nationality': player['nationality'],
-                        'team': team['name'],
-                        'birth_date': player['birth_date'],
-                        'league_id': league.league_id if league else None,
-                        'league': league.name if league else None}
-            combined_list.append(combined)
-        formatted = format_team_years(combined_list)
-        for combined in formatted:
-            schemas += [
-                CombinedPlayerTeamSchema(**combined)]
-        return schemas
+        grouped = (select(pt.player_id, pt.team_id, p.name, p.img_ref, p.nationality, p.birth_date,
+                          t.name.label("team"), t.img_ref.label("team_img"),
+                          func.group_concat(pt.year).label("years"),
+                          func.group_concat(pt.player_number.distinct()).label("numbers"),
+                          func.max(pt.position).label("position"),
+                          func.max(pt.year).label("last"), func.count().label("seasons"))
+                   .join(p, p.player_id == pt.player_id)
+                   .join(t, t.team_id == pt.team_id)
+                   .outerjoin(ts, and_(ts.team_id == pt.team_id, ts.year == pt.year))
+                   .where(*conditions)
+                   .group_by(pt.player_id, pt.team_id))
+        total = await self.session.scalar(select(func.count()).select_from(grouped.subquery()))
+        rows = await self.session.execute(
+            grouped.order_by(desc("last"), desc("seasons"), p.name).limit(limit))
+        results = [SquadMatchSchema(
+            player_id=r.player_id, team_id=r.team_id, name=r.name, img_ref=r.img_ref,
+            nationality=r.nationality, birth_date=r.birth_date, team=r.team, team_img=r.team_img,
+            years=format_number_ranges(sorted({int(y) for y in r.years.split(",")})),
+            numbers=sorted({int(n) for n in (r.numbers or "").split(",") if n}),
+            position=r.position or None) for r in rows]
+        return SquadSearchSchema(total=total or 0, results=results)
 
     async def get_team_history(self, player_id: int) -> List[PlayerTeamHistorySchema]:
         stmt = (

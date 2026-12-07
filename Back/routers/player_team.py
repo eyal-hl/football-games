@@ -2,24 +2,18 @@ from typing import List
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from backend.session import create_session
-from schemas.player_team import PlayerTeamHistorySchema, PlayerTeamSchema, CombinedPlayerTeamSchema
+from schemas.player_team import PlayerTeamHistorySchema, PlayerTeamSchema, SquadFilters, SquadSearchSchema
 from services.player_team import PlayerTeamDataManager
 
 router = APIRouter(prefix="/player_teams")
 
 
-@router.get("/advanced_search", response_model=List[CombinedPlayerTeamSchema])
-async def search_players(
-        player_id: str = '', name: str = '', nationality: str = '', year: str = '', player_number: str = '',
-        age_at_club: str = '',
-        position: str = '', team: str = '', team_id: str = '', league: str = '', league_id: str = '',
-        session: Session = Depends(create_session)
-) -> List[CombinedPlayerTeamSchema]:
-    return await PlayerTeamDataManager(session).search_playerTeams(player_id=player_id, name=name, nationality=nationality,
-                                                         year=year,
-                                                         player_number=player_number,
-                                                         age_at_club=age_at_club, position=position,
-                                                         team=team, team_id=team_id, league=league, league_id=league_id)
+@router.get("/search", response_model=SquadSearchSchema)
+async def search_squads(filters: SquadFilters = Depends(), session: Session = Depends(create_session)):
+    """Players in a Squad matching every filter in the same Season (Team, League, Season, Nationality, shirt
+    number, age, position or a group of them: Goalkeeper, Defender, Midfielder, Forward, part of the name).
+    One result per Player and Team, most recent first; the first 100, and how many there are in all."""
+    return await PlayerTeamDataManager(session).search_squads(filters)
 
 
 @router.get("/{player_id}", response_model=List[PlayerTeamSchema])
