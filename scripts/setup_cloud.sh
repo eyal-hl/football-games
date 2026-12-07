@@ -334,12 +334,15 @@ set_var GCP_SERVICE_ACCOUNT "$SA"
 set_var GCP_WIF_PROVIDER "$GCP_WIF_PROVIDER"
 
 # ──────────────────────────────────────────────────────────────────────────
-stage "Budget alert (recommended)"
-say "Google Cloud has no hard spending cap; this budget only emails you. The deploy caps the app at"
-say "one instance, so the worst case is about \$65 a month even under constant load."
+stage "Spend cap (recommended)"
+say "A budget that pauses Cloud Run if spending passes \$5, so a surprise can't become a bill."
+say "The deploy also caps the app at one instance."
 open_url "https://console.cloud.google.com/billing/budgets?project=$GCP_PROJECT"
-step "Click 'Create budget', name it 'Football Explorer', scope it to project $GCP_PROJECT."
-step "Set the amount to 5 (USD), keep the 50% / 90% / 100% alerts, and click Finish."
+step "Click 'Create budget' and choose 'Spend cap enforcement'. Name it 'Football Explorer'."
+step "Scope: project $GCP_PROJECT, service Cloud Run (plus Artifact Registry if offered)."
+note "If Cloud Run isn't offered for a cap, go back and pick 'Alerts only' instead."
+step "Amount: 5 USD. Actions: keep the email alerts. Click Finish."
+note "If the cap is ever hit, the site is paused until you lift it on this page."
 pause "Press Enter when done (or to skip)"
 
 finish
