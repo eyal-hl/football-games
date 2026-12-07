@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
 import { fetchConnection, fetchPath } from '../../api/client';
 import { Connection, Player } from '../../api/types';
 import famous from '../../data/famousPlayers.json';
+import { teamColor } from '../../data/teamColor';
 import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
 import ClubList from './ClubList';
@@ -9,6 +10,7 @@ import { Chain, ChainPlayer, Link, extend, isSolved, last, newChain, steps, undo
 import css from './ChainPage.module.css';
 
 const FAMOUS: ChainPlayer[] = famous;
+const EASY_KEY = 'chainEasyMode';
 
 const pickTwo = (): [ChainPlayer, ChainPlayer] => {
   const a = FAMOUS[Math.floor(Math.random() * FAMOUS.length)];
@@ -17,7 +19,10 @@ const pickTwo = (): [ChainPlayer, ChainPlayer] => {
   return [a, b];
 };
 
-const clubs = (via: Connection[]) => via.map((c) => `${c.team_name}, ${c.years}`).join('; ');
+const surname = (name: string) => name.split(' ').slice(-1)[0];
+const handshakes = (n: number) => `${n} handshake${n === 1 ? '' : 's'}`;
+
+type Note = { kind: 'bad' | 'plain'; text: string } | null;
 
 /** The chains found so far, shortest first; each one avoids the middle Players of those before it. */
 type Shortest =
@@ -28,10 +33,6 @@ type Shortest =
 /** The Players between start and end on every route shown, for the next search to step around. */
 const middles = (routes: Link[][]) => routes.flatMap((links) => links.slice(0, -1).map((l) => l.player.player_id));
 
-const EASY_KEY = 'chainEasyMode';
-
-type Note = { kind: 'bad' | 'good' | 'plain'; text: string } | null;
-
 /** The shortest chain with the clubs of each handshake. */
 const loadShortest = async (a: ChainPlayer, b: ChainPlayer, avoid: number[] = []): Promise<Link[] | null> => {
   const path = await fetchPath(a.player_id, b.player_id, avoid);
@@ -40,20 +41,73 @@ const loadShortest = async (a: ChainPlayer, b: ChainPlayer, avoid: number[] = []
   return path.slice(1).map((player, i) => ({ player, via: vias[i] }));
 };
 
-const ChainRow = ({ link, from, index, easy }: { link: Link; from: string; index: number; easy?: boolean }) => (
-  <li className={css.row}>
-    <span className={css.step} aria-hidden="true">
-      {index}
-    </span>
-    <Sticker name={link.player.name} image={link.player.img_ref} size="small" landing />
-    <div className={css.rowText}>
-      <span className={css.rowName}>{link.player.name}</span>
-      <span className={css.via}>
-        With {from} at {clubs(link.via)}
-      </span>
-      {easy && <ClubList playerId={link.player.player_id} />}
+/** A Player on the strand: their sticker (or face, when compact) and name. */
+const PlayerNode = ({
+  player,
+  role,
+  easy = false,
+  landing = false,
+  compact = false,
+}: {
+  player: ChainPlayer;
+  role?: string;
+  easy?: boolean;
+  landing?: boolean;
+  compact?: boolean;
+}) => (
+  <li className={`${css.node} ${compact ? css.compact : ''}`}>
+    {compact ? (
+      <img src={player.img_ref} alt="" className={css.face} />
+    ) : (
+      <Sticker name={player.name} image={player.img_ref} size="small" landing={landing} />
+    )}
+    <div className={css.who}>
+      <span className={css.name}>{player.name}</span>
+      {role && <span className={css.role}>{role}</span>}
+      {easy && <ClubList playerId={player.player_id} />}
     </div>
   </li>
+);
+
+/** A handshake: a line in the shared club's colour, labelled with the clubs and Seasons. */
+const Handshake = ({ via, compact = false }: { via: Connection[]; compact?: boolean }) => (
+  <li
+    className={`${css.handshake} ${compact ? css.compact : ''}`}
+    style={{ '--club': teamColor(via[0].team_name) } as CSSProperties}
+  >
+    <span className={css.wire} aria-hidden="true" />
+    <span className={css.via}>
+      {via.slice(0, 2).map((c) => (
+        <span key={`${c.team_name}-${c.years}`}>
+          {c.team_name} <span className={css.years}>{c.years}</span>
+        </span>
+      ))}
+      {via.length > 2 && <span className={css.years}>and {via.length - 2} more</span>}
+    </span>
+  </li>
+);
+
+/** Start, then each handshake and the Player it reached. */
+const Strand = ({
+  start,
+  links,
+  easy = false,
+  compact = false,
+}: {
+  start: ChainPlayer;
+  links: Link[];
+  easy?: boolean;
+  compact?: boolean;
+}) => (
+  <>
+    <PlayerNode player={start} easy={easy} compact={compact} />
+    {links.map((link) => (
+      <Fragment key={link.player.player_id}>
+        <Handshake via={link.via} compact={compact} />
+        <PlayerNode player={link.player} easy={easy} landing={!compact} compact={compact} />
+      </Fragment>
+    ))}
+  </>
 );
 
 const ChainPage = () => {
@@ -61,9 +115,9 @@ const ChainPage = () => {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [shortest, setShortest] = useState<Shortest | null>(null);
-  const [gaveUp, setGaveUp] = useState(false);
   const [customFrom, setCustomFrom] = useState<Player | null>(null);
   const [easy, setEasy] = useState(() => localStorage.getItem(EASY_KEY) === '1');
+  const strandEnd = useRef<HTMLLIElement>(null);
 
   const toggleEasy = (on: boolean) => {
     setEasy(on);
@@ -74,7 +128,6 @@ const ChainPage = () => {
     setChain(newChain(a, b));
     setNote(null);
     setShortest(null);
-    setGaveUp(false);
   };
 
   /** A random pair of well-known players who weren't teammates themselves. */
@@ -98,6 +151,12 @@ const ChainPage = () => {
   useEffect(() => {
     randomPair();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep the newest handshake in view above the docked search.
+  const length = chain?.links.length ?? 0;
+  useEffect(() => {
+    if (length > 0) strandEnd.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [length]);
 
   const reveal = (c: Chain) => {
     setShortest({ state: 'loading' });
@@ -124,6 +183,7 @@ const ChainPage = () => {
   const add = async (player: Player) => {
     if (!chain || busy) return;
     setBusy(true);
+    setNote({ kind: 'plain', text: `Checking ${player.name}…` });
     try {
       const prev = last(chain);
       const via = await fetchConnection(prev.player_id, player.player_id);
@@ -144,12 +204,8 @@ const ChainPage = () => {
         if (typeof closed !== 'string') done = closed;
       }
       setChain(done);
-      if (isSolved(done)) {
-        setNote({ kind: 'good', text: `Linked in ${steps(done)} handshakes.` });
-        reveal(done);
-      } else {
-        setNote({ kind: 'good', text: `${player.name} played with ${prev.name}. Who did ${player.name} play with?` });
-      }
+      setNote(null);
+      if (isSolved(done)) reveal(done);
     } catch {
       setNote({ kind: 'bad', text: "Couldn't check that link. Is the backend running?" });
     } finally {
@@ -159,182 +215,144 @@ const ChainPage = () => {
 
   const solved = chain ? isSolved(chain) : false;
   const best = shortest?.state === 'done' ? shortest.routes[0].length : null;
+  const playing = chain !== null && !solved && shortest === null;
+
+  const verdict = () => {
+    if (!chain || best === null) return '';
+    if (!solved) return `The shortest chain takes ${handshakes(best)}.`;
+    return steps(chain) <= best
+      ? `Linked in ${handshakes(best)}. As short as it gets.`
+      : `Linked in ${handshakes(steps(chain))}. The shortest takes ${best}.`;
+  };
 
   return (
     <div className={css.page}>
-      <div className={css.intro}>
-        <h1 className={css.title}>Chain</h1>
+      <header className={css.head}>
+        <div className={css.titleRow}>
+          <h1 className={css.title}>Chain</h1>
+          <button type="button" className={css.secondary} onClick={randomPair} disabled={busy}>
+            New pair
+          </button>
+        </div>
         <p className={css.lede}>
-          Link the two players through teammates. Each player you add must have shared a squad with the one before.
+          {chain
+            ? `Get from ${surname(chain.start.name)} to ${surname(chain.end.name)} through teammates, one shared squad at a time.`
+            : 'Picking two players…'}
         </p>
-        <label className={css.easy}>
-          <input type="checkbox" checked={easy} onChange={(e) => toggleEasy(e.target.checked)} />
-          Easy mode: show every player's clubs
-        </label>
-      </div>
-
-      {chain && (
-        <div className={css.pair} aria-label="This round">
-          <div className={css.end}>
-            <Sticker name={chain.start.name} image={chain.start.img_ref} size="small" />
-          </div>
-          <span className={css.to}>to</span>
-          <div className={css.end}>
-            <Sticker name={chain.end.name} image={chain.end.img_ref} size="small" />
-          </div>
-          <div className={css.pairActions}>
-            <button type="button" className={css.secondary} onClick={randomPair} disabled={busy}>
-              New pair
-            </button>
-            <details className={css.custom}>
-              <summary>Choose your own pair</summary>
-              <div className={css.customBody}>
-                <PlayerSearch label="From" placeholder="First player" onPick={setCustomFrom} />
-                {customFrom && <p className={css.muted}>From {customFrom.name}</p>}
-                <PlayerSearch
-                  label="To"
-                  placeholder="Second player"
-                  onPick={(p) => customFrom && p.player_id !== customFrom.player_id && start(customFrom, p)}
-                />
-              </div>
-            </details>
-          </div>
-        </div>
-      )}
-
-      {chain && (
-        <ol className={css.chain} aria-label="Your chain">
-          <li className={css.row}>
-            <span className={css.step} aria-hidden="true">
-              0
-            </span>
-            <Sticker name={chain.start.name} image={chain.start.img_ref} size="small" />
-            <div className={css.rowText}>
-              <span className={css.rowName}>{chain.start.name}</span>
-              <span className={css.via}>Start</span>
-              {easy && <ClubList playerId={chain.start.player_id} />}
+        <div className={css.options}>
+          <label className={css.easy}>
+            <input type="checkbox" checked={easy} onChange={(e) => toggleEasy(e.target.checked)} />
+            Easy mode: show every club
+          </label>
+          <details className={css.custom}>
+            <summary>Choose your own pair</summary>
+            <div className={css.customBody}>
+              <PlayerSearch label="From" placeholder="First player" onPick={setCustomFrom} />
+              <PlayerSearch
+                label={customFrom ? `From ${customFrom.name} to` : 'To'}
+                placeholder="Second player"
+                onPick={(p) => customFrom && p.player_id !== customFrom.player_id && start(customFrom, p)}
+              />
             </div>
-          </li>
-          {chain.links.map((link, i) => (
-            <ChainRow
-              key={link.player.player_id}
-              link={link}
-              index={i + 1}
-              from={(i === 0 ? chain.start : chain.links[i - 1].player).name}
-              easy={easy}
-            />
-          ))}
-          {!solved && (
-            <li className={`${css.row} ${css.next}`}>
-              <span className={css.step} aria-hidden="true">
-                {steps(chain) + 1}
-              </span>
-              <div className={css.emptySlot} aria-hidden="true" />
-              <div className={css.rowText}>
-                <PlayerSearch
-                  label={`A teammate of ${last(chain).name}`}
-                  placeholder="Type a name"
-                  onPick={add}
-                  hint={busy ? 'Checking…' : `Reach ${chain.end.name} to finish.`}
-                />
-              </div>
-            </li>
-          )}
-          {!solved && easy && (
-            <li className={`${css.row} ${css.target}`}>
-              <span className={css.step} aria-hidden="true">
-                ★
-              </span>
-              <Sticker name={chain.end.name} image={chain.end.img_ref} size="small" />
-              <div className={css.rowText}>
-                <span className={css.rowName}>{chain.end.name}</span>
-                <span className={css.via}>Target</span>
-                <ClubList playerId={chain.end.player_id} />
-              </div>
-            </li>
-          )}
-        </ol>
-      )}
-
-      <div aria-live="polite" className={css.noteBox}>
-        {note && <p className={css[note.kind]}>{note.text}</p>}
-      </div>
-
-      {chain && !solved && (
-        <div className={css.actions}>
-          {chain.links.length > 0 && (
-            <button type="button" className={css.secondary} onClick={() => setChain(undo(chain))}>
-              Undo last
-            </button>
-          )}
-          {!gaveUp && (
-            <button
-              type="button"
-              className={css.secondary}
-              onClick={() => {
-                setGaveUp(true);
-                reveal(chain);
-              }}
-            >
-              Show the shortest chain
-            </button>
-          )}
+          </details>
         </div>
+      </header>
+
+      {chain && (
+        <ol className={css.strand} aria-label="Your chain">
+          <Strand start={chain.start} links={chain.links} easy={easy} />
+          {!solved && (
+            <>
+              <li className={css.gap} ref={strandEnd}>
+                <span className={`${css.wire} ${css.open}`} aria-hidden="true" />
+                {playing ? (
+                  <div className={css.missing}>
+                    <PlayerSearch
+                      label={`Who played with ${last(chain).name}?`}
+                      placeholder="Type a name"
+                      onPick={add}
+                      results="inline"
+                      context={
+                        <span className={css.sheetContext}>
+                          <img src={last(chain).img_ref} alt="" />
+                          Who played with {last(chain).name}?
+                          <span className={css.sheetTarget}>Heading for {chain.end.name}</span>
+                        </span>
+                      }
+                    />
+                    <div aria-live="polite" className={css.noteBox}>
+                      {note && <p className={css[note.kind]}>{note.text}</p>}
+                    </div>
+                    <div className={css.missingActions}>
+                      <span className={css.count}>
+                        {steps(chain) === 0 ? 'No handshakes yet' : `${handshakes(steps(chain))} so far`}
+                      </span>
+                      {chain.links.length > 0 && (
+                        <button
+                          type="button"
+                          className={css.textButton}
+                          onClick={() => setChain(undo(chain))}
+                          disabled={busy}
+                        >
+                          Undo
+                        </button>
+                      )}
+                      <button type="button" className={css.textButton} onClick={() => reveal(chain)} disabled={busy}>
+                        Show the shortest chain
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <span className={css.count}>Gave up after {handshakes(steps(chain))}</span>
+                )}
+              </li>
+              <PlayerNode player={chain.end} role="The target" easy={easy} />
+            </>
+          )}
+          {solved && <li ref={strandEnd} className={css.endMark} aria-hidden="true" />}
+        </ol>
       )}
 
       {chain && shortest && (
         <section className={css.answer} aria-label="Shortest chain">
           {shortest.state === 'loading' && <p className={css.muted}>Finding the shortest chain…</p>}
           {shortest.state === 'none' && (
-            <p className={css.muted}>
-              No chain links these two in the data we have. Try another pair.
-            </p>
+            <p className={css.muted}>No chain links these two in the data we have. Try another pair.</p>
           )}
           {shortest.state === 'done' && (
             <>
-              <h2 className={css.answerTitle}>
-                {solved && best !== null
-                  ? steps(chain) <= best
-                    ? `As short as it gets: ${best} handshakes.`
-                    : `The shortest takes ${best}. Yours took ${steps(chain)}.`
-                  : `The shortest chain takes ${best} handshakes.`}
-              </h2>
-              {shortest.routes.map((links, r) => (
-                <div key={links.map((l) => l.player.player_id).join('-')} className={css.route}>
-                  {r > 0 && (
+              <h2 className={css.verdict}>{verdict()}</h2>
+              <div className={css.routes}>
+                {shortest.routes.map((links, r) => (
+                  <div key={links.map((l) => l.player.player_id).join('-')} className={css.route}>
                     <h3 className={css.routeTitle}>
-                      Route {r + 1}: {links.length} handshakes
+                      {r === 0 ? 'Shortest route' : `Route ${r + 1}`}, {handshakes(links.length)}
                     </h3>
-                  )}
-                  <ol className={css.chain}>
-                    {links.map((link, i) => (
-                      <ChainRow
-                        key={link.player.player_id}
-                        link={link}
-                        index={i + 1}
-                        from={(i === 0 ? chain.start : links[i - 1].player).name}
-                      />
-                    ))}
-                  </ol>
-                </div>
-              ))}
-              {shortest.more === 'none' ? (
-                <p className={css.muted}>No other route without the players above.</p>
-              ) : (
-                <button
-                  type="button"
-                  className={css.secondary}
-                  onClick={another}
-                  disabled={shortest.more === 'loading'}
-                >
-                  {shortest.more === 'loading' ? 'Looking for another route…' : 'Show another route'}
+                    <ol className={css.strand}>
+                      <Strand start={chain.start} links={links} compact />
+                    </ol>
+                  </div>
+                ))}
+              </div>
+              <div className={css.answerActions}>
+                {shortest.more === 'none' ? (
+                  <p className={css.muted}>No other route without the players above.</p>
+                ) : (
+                  <button
+                    type="button"
+                    className={css.secondary}
+                    onClick={another}
+                    disabled={shortest.more === 'loading'}
+                  >
+                    {shortest.more === 'loading' ? 'Looking for another route…' : 'Show another route'}
+                  </button>
+                )}
+                <button type="button" className={css.primary} onClick={randomPair} disabled={busy}>
+                  Play another pair
                 </button>
-              )}
+              </div>
             </>
           )}
-          <button type="button" className={css.primary} onClick={randomPair} disabled={busy}>
-            Play another pair
-          </button>
         </section>
       )}
     </div>

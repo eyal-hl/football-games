@@ -32,15 +32,26 @@ the Connections Graph is stickers on a page joined by their clubs' colours.
 headlines and sticker names are set condensed and heavy (`wdth` 62, weight 800), body text at normal
 width. Sentence case everywhere; no all-caps labels.
 
-**Layout:** left-aligned. A thin top bar holds the wordmark and the two games. Game screens put
+**Layout:** left-aligned. A thin top bar holds the wordmark and the games. Game screens put
 controls in one row above the board, and the board scrolls sideways on narrow screens instead of
 shrinking below readable.
+
+**Chain:** one vertical strand. Stickers are joined by handshakes: a short wire in the shared
+club's colour (the same club colours as the Connections graph), labelled with the club and Seasons.
+The gap still to close is a dashed wire, and the search sits in it, right above the target.
+
+**Phones:** nothing ever floats over the game. On narrow screens a player search is a field-shaped
+button that opens a full-screen search sheet: one line saying what you're looking for, the field at
+the top (above where the keyboard rises), then the results. Picking closes the sheet, so the
+sticker can be seen landing. Touch targets are at least 44px.
 
 ## Principles
 
 - A slot looks empty until it is filled: dashed outline, the count of Players who fit, nothing else.
 - Stickers are the only things with a shadow and a slight tilt, because they sit on the page.
 - Motion only answers the player: a sticker landing, a panel opening. Reduced motion turns it off.
+- Results never cover the board: on phones they open in the search sheet; on wide screens, in
+  Chain, they push the strand down.
 - Words name things as fans do: "Players who fit", not "answers"; "Whole board", not "all".
 
 ## Rejected defaults

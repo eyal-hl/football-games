@@ -1,17 +1,29 @@
+/* Chain: one vertical strand of stickers joined by club-coloured handshakes. Mobile first. */
+
 .page {
+  --rail: 4.5rem; /* the sticker column; wires run down its middle */
   display: grid;
   gap: var(--space-5);
-  max-width: 46rem;
-  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
+  max-width: 40rem;
+  padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
 }
 
-.intro {
+/* ---- Header: what this round is, and the round's options ---- */
+
+.head {
   display: grid;
   gap: var(--space-2);
 }
 
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
 .title {
-  font-size: var(--step-5);
+  font-size: var(--step-4);
 }
 
 .lede {
@@ -19,12 +31,20 @@
   max-width: 34rem;
 }
 
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
 .easy {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  justify-self: start;
-  color: var(--chalk-dim);
+  min-height: 2.75rem;
   cursor: pointer;
 }
 
@@ -34,152 +54,153 @@
   accent-color: var(--foil);
 }
 
-/* Easy mode: the clubs under each name, as small crest chips. */
-.clubs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.club {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px 2px 4px;
-  font-size: 0.8125rem;
-  color: var(--chalk);
-  background: rgb(255 255 255 / 0.07);
-  border-radius: 999px;
-}
-
-.club img {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
-}
-
-.clubYears {
-  color: var(--chalk-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.clubsNote {
-  font-size: 0.8125rem;
-  color: var(--chalk-dim);
-}
-
-.target {
-  padding-top: var(--space-3);
-  border-top: 1px dashed var(--line);
-}
-
-/* The round: two stickers facing each other. */
-.pair {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.end {
-  flex: none;
-}
-
-.to {
-  font-size: var(--step-3);
-  font-stretch: var(--condensed);
-  font-weight: 800;
-  color: var(--chalk-dim);
-}
-
-.pairActions {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  margin-left: auto;
-}
-
 .custom summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
   cursor: pointer;
-  color: var(--chalk-dim);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .customBody {
   display: grid;
-  gap: var(--space-6);
-  padding: var(--space-3) 0 var(--space-5);
+  gap: var(--space-5);
+  padding: var(--space-2) 0 var(--space-5);
+  font-size: var(--step-0);
 }
 
-/* A chain is a sequence, so its handshakes are numbered. */
-.chain {
+/* ---- The strand ---- */
+
+.strand {
   display: grid;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.row {
+.node,
+.handshake,
+.gap {
   display: grid;
-  grid-template-columns: 1.5rem 4.5rem 1fr;
-  align-items: center;
-  gap: var(--space-4);
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  column-gap: var(--space-4);
 }
 
-.step {
-  font-size: var(--step-1);
-  font-stretch: var(--condensed);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--chalk-dim);
-  text-align: right;
+.node {
+  align-items: start;
 }
 
-.rowText {
+.node > figure {
+  justify-self: center;
+}
+
+.who {
   display: grid;
   gap: 2px;
-  min-width: 0;
 }
 
-.rowName {
+.name {
   font-size: var(--step-2);
   font-stretch: var(--condensed);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
-.via {
+.role {
+  font-size: var(--step--1);
   color: var(--chalk-dim);
 }
 
-.next {
-  align-items: start;
-  padding-bottom: var(--space-5);
+/* The one bold thing: each handshake is a short length of the shared club's colour. */
+.wire {
+  justify-self: center;
+  width: 4px;
+  min-height: 2.75rem;
+  background: var(--club, var(--chalk-dim));
+  border-radius: 2px;
 }
 
-.emptySlot {
-  width: 4.5rem;
-  height: 5.75rem;
-  background: var(--chalk);
-  border: 2px dashed #b9c6bd;
-  border-radius: var(--slot-radius);
+.handshake {
+  align-items: center;
+  padding: var(--space-1) 0;
 }
 
-.noteBox {
-  min-height: 1.5em;
-}
-
-.good {
-  color: var(--foil);
+.via {
+  display: grid;
+  gap: 2px;
   font-weight: 650;
+}
+
+.years {
+  font-weight: 400;
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The gap still to close: a dashed wire, and the search sits in it. */
+.gap {
+  padding: var(--space-2) 0;
+}
+
+.open {
+  width: 0;
+  background: none;
+  border-left: 3px dashed var(--chalk-dim);
+  border-radius: 0;
+}
+
+.missing {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+.missingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.count {
+  align-self: center;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.endMark {
+  height: 0;
+}
+
+/* The search sheet's header on phones: who to find a teammate of, and where it's heading. */
+.sheetContext {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.sheetContext img {
+  grid-row: span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+}
+
+.sheetTarget {
+  font-size: var(--step--1);
+  font-stretch: 100%;
+  font-weight: 400;
+  color: var(--chalk-dim);
+}
+
+/* ---- Messages and buttons ---- */
+
+.noteBox:empty {
+  display: none;
 }
 
 .bad {
@@ -195,14 +216,23 @@
   color: var(--chalk-dim);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+.textButton {
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .secondary {
+  min-height: 2.75rem;
   padding: var(--space-2) var(--space-4);
+  font: inherit;
   font-weight: 650;
   color: var(--chalk);
   background: transparent;
@@ -217,8 +247,9 @@
 }
 
 .primary {
-  justify-self: start;
+  min-height: 2.75rem;
   padding: var(--space-3) var(--space-5);
+  font: inherit;
   font-weight: 700;
   color: var(--ink);
   background: var(--foil);
@@ -231,10 +262,12 @@
   background: #f3cd57;
 }
 
-button:disabled {
+.page button:disabled {
   opacity: 0.6;
   cursor: progress;
 }
+
+/* ---- The answer: the shortest routes, as compact strands ---- */
 
 .answer {
   display: grid;
@@ -243,37 +276,123 @@ button:disabled {
   border-top: 1px solid var(--line);
 }
 
-.route {
-  display: grid;
-  gap: var(--space-3);
+.verdict {
+  font-size: var(--step-3);
+  line-height: 1.1;
 }
 
-.route + .route {
-  padding-top: var(--space-4);
-  border-top: 1px dashed var(--line);
+.routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-5);
+}
+
+.route {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
 }
 
 .routeTitle {
-  font-size: var(--step-2);
+  font-size: var(--step-0);
+  font-stretch: 100%;
+  font-weight: 650;
   color: var(--chalk-dim);
 }
 
-.answer .secondary {
-  justify-self: start;
+.route .strand {
+  --rail: 2.5rem;
 }
 
-.answerTitle {
-  font-size: var(--step-3);
+.compact .wire {
+  min-height: 1.75rem;
 }
+
+.compact .name {
+  font-size: var(--step-1);
+}
+
+.compact .via {
+  font-size: var(--step--1);
+}
+
+.face {
+  justify-self: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  background: var(--chalk-dim);
+}
+
+.answerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ---- Easy mode: every club under a name, as small crest chips ---- */
+
+.clubs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.club {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 4px;
+  font-size: var(--step--1);
+  color: var(--chalk);
+  background: rgb(255 255 255 / 0.07);
+  border-radius: 999px;
+}
+
+.club img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.clubYears {
+  white-space: nowrap;
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.clubsNote {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+/* ---- Phones: a narrower sticker rail, so names get the width ---- */
 
 @media (max-width: 40rem) {
-  .pairActions {
-    margin-left: 0;
-    width: 100%;
+  .page {
+    --rail: 3.5rem;
+    gap: var(--space-4);
+    padding-top: var(--space-4);
   }
 
-  .row {
-    grid-template-columns: 1.25rem 3.5rem 1fr;
-    gap: var(--space-3);
+  .title {
+    font-size: var(--step-3);
+  }
+
+  .node > figure {
+    width: 3.5rem;
+    height: 4.5rem;
+  }
+
+  .name {
+    font-size: var(--step-1);
   }
 }

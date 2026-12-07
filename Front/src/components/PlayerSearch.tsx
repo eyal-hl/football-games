@@ -9,22 +9,53 @@ interface PlayerSearchProps {
   onPick: (player: Player) => void;
   /** Shown under the field, e.g. where a guess will go. */
   hint?: React.ReactNode;
+  /**
+   * Where results appear on wide screens: over what's below (`dropdown`) or pushing it down (`inline`).
+   * On phones results always open in a full-screen search sheet instead, so they never cover the game.
+   */
+  results?: 'dropdown' | 'inline';
+  /** What the search is for, at the top of the phone sheet, where the game itself is out of sight. */
+  context?: React.ReactNode;
 }
 
 const MIN_CHARS = 2;
 const DEBOUNCE_MS = 250;
+const PHONE = '(max-width: 40rem)';
 
 const birthYear = (p: Player) => (p.birth_date ? p.birth_date.slice(0, 4) : null);
 
-/** A combobox that finds Players by name. Keyboard: arrows to move, Enter to pick, Escape to close. */
-const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) => {
+const usePhone = () => {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => {
+    const query = window.matchMedia(PHONE);
+    const update = () => setPhone(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return phone;
+};
+
+interface FieldProps {
+  label: string;
+  placeholder?: string;
+  onPick: (player: Player) => void;
+  layout: 'dropdown' | 'inline';
+  inputRef?: React.RefObject<HTMLInputElement>;
+  /** Keep focus in the field after a pick (false in the phone sheet, which closes). */
+  refocus?: boolean;
+  hideLabel?: boolean;
+}
+
+/** The combobox itself. Keyboard: arrows to move, Enter to pick, Escape to close. */
+const Field = ({ label, placeholder, onPick, layout, inputRef, refocus = true, hideLabel = false }: FieldProps) => {
   const id = useId();
   const [text, setText] = useState('');
   const [results, setResults] = useState<Player[]>([]);
   const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(layout === 'inline');
   const [active, setActive] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
+  const ownRef = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? ownRef;
 
   useEffect(() => {
     const name = text.trim();
@@ -56,8 +87,8 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
     onPick(player);
     setText('');
     setResults([]);
-    setOpen(false);
-    input.current?.focus();
+    if (layout === 'dropdown') setOpen(false);
+    if (refocus) input.current?.focus();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -71,7 +102,7 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
     } else if (e.key === 'Enter' && open && results[active]) {
       e.preventDefault();
       pick(results[active]);
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && layout === 'dropdown') {
       setOpen(false);
     }
   };
@@ -80,8 +111,8 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
   const listId = `${id}-list`;
 
   return (
-    <div className={css.search}>
-      <label htmlFor={`${id}-input`} className={css.label}>
+    <div className={css.field}>
+      <label htmlFor={`${id}-input`} className={hideLabel ? css.hidden : css.label}>
         {label}
       </label>
       <input
@@ -89,12 +120,15 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
         ref={input}
         className={css.input}
         type="search"
+        enterKeyHint="search"
         role="combobox"
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={showList && results[active] ? `${id}-opt-${active}` : undefined}
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="words"
         spellCheck={false}
         placeholder={placeholder}
         value={text}
@@ -103,12 +137,16 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onBlur={() => layout === 'dropdown' && setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKeyDown}
       />
-      {hint && <div className={css.hint}>{hint}</div>}
       {showList && (
-        <ul id={listId} role="listbox" className={css.list} aria-label={label}>
+        <ul
+          id={listId}
+          role="listbox"
+          className={`${css.list} ${layout === 'inline' ? css.inline : css.dropdown}`}
+          aria-label={label}
+        >
           {state === 'loading' && results.length === 0 && <li className={css.status}>Searching…</li>}
           {state === 'error' && <li className={css.status}>Search isn't answering. Is the backend running?</li>}
           {state === 'done' && results.length === 0 && (
@@ -132,6 +170,67 @@ const PlayerSearch = ({ label, placeholder, onPick, hint }: PlayerSearchProps) =
           ))}
         </ul>
       )}
+    </div>
+  );
+};
+
+/**
+ * Finds Players by name. On wide screens: a combobox. On phones: a field-shaped button that opens a
+ * full-screen search sheet, field at the top and results below it, so the keyboard and the results
+ * never cover the game; picking closes the sheet so the result can be seen landing.
+ */
+const PlayerSearch = ({ label, placeholder, onPick, hint, results = 'dropdown', context }: PlayerSearchProps) => {
+  const phone = usePhone();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const sheetInput = useRef<HTMLInputElement>(null);
+  // Remounting the field after the sheet closes clears it; not on open, which would drop the focus.
+  const [closes, setCloses] = useState(0);
+
+  if (!phone) {
+    return (
+      <div className={css.search}>
+        <Field label={label} placeholder={placeholder} onPick={onPick} layout={results} />
+        {hint && <div className={css.hint}>{hint}</div>}
+      </div>
+    );
+  }
+
+  const openSheet = () => {
+    dialog.current?.showModal();
+    // Focus inside the tap itself: iOS only raises the keyboard for focus in a user gesture.
+    sheetInput.current?.focus();
+  };
+
+  return (
+    <div className={css.search}>
+      <span className={css.label} aria-hidden="true">
+        {label}
+      </span>
+      <button type="button" className={css.trigger} onClick={openSheet} aria-label={label}>
+        {placeholder ?? 'Type a name'}
+      </button>
+      {hint && <div className={css.hint}>{hint}</div>}
+      <dialog ref={dialog} className={css.sheet} aria-label={label} onClose={() => setCloses((n) => n + 1)}>
+        <div className={css.sheetHead}>
+          <div className={css.context}>{context ?? hint ?? label}</div>
+          <button type="button" className={css.cancel} onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+        </div>
+        <Field
+          key={closes}
+          label={label}
+          placeholder={placeholder}
+          layout="inline"
+          inputRef={sheetInput}
+          refocus={false}
+          hideLabel
+          onPick={(p) => {
+            dialog.current?.close();
+            onPick(p);
+          }}
+        />
+      </dialog>
     </div>
   );
 };

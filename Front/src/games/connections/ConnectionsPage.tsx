@@ -4,7 +4,7 @@ import PlayerSearch from '../../components/PlayerSearch';
 import PlayerCareer from '../../components/PlayerCareer';
 import { Graph, GraphBuilder, emptyGraph } from './connectionsGraph';
 import GraphCanvas from './GraphCanvas';
-import { teamColor } from './teamColor';
+import { teamColor } from '../../data/teamColor';
 import css from './ConnectionsPage.module.css';
 
 const ConnectionsPage = () => {

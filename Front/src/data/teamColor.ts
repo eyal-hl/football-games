@@ -1,4 +1,4 @@
-import teamColorsData from '../../data/teamColors.json';
+import teamColorsData from './teamColors.json';
 
 const teamColors: Record<string, string[]> = teamColorsData;
 

@@ -5,6 +5,21 @@
   min-width: min(100%, 22rem);
 }
 
+.field {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .label {
   font-size: var(--step--1);
   color: var(--chalk-dim);
@@ -38,20 +53,29 @@
 }
 
 .list {
-  position: absolute;
   z-index: 20;
-  top: calc(100% + var(--space-1));
-  left: 0;
-  right: 0;
-  max-height: min(60vh, 26rem);
-  overflow-y: auto;
   margin: 0;
   padding: var(--space-1);
   list-style: none;
   color: var(--ink);
   background: var(--chalk);
   border-radius: var(--slot-radius);
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 26rem);
+  overflow-y: auto;
   box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.55);
+}
+
+/* In the flow: pushes what's below down instead of covering it. */
+.inline {
+  max-height: 22rem;
+  overflow-y: auto;
 }
 
 .option {
@@ -59,6 +83,7 @@
   grid-template-columns: 2.25rem 1fr auto;
   align-items: center;
   gap: var(--space-3);
+  min-height: 3rem; /* a thumb-sized target */
   padding: var(--space-2);
   border-radius: 4px;
   cursor: pointer;
@@ -91,4 +116,84 @@
 .status {
   padding: var(--space-3);
   color: var(--ink-soft);
+}
+
+/* Phones: the field is a button that opens the search sheet. */
+.trigger {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  font-size: var(--step-1);
+  text-align: left;
+  color: var(--ink-soft);
+  background: var(--chalk);
+  border: 2px solid var(--chalk);
+  border-radius: var(--slot-radius);
+  cursor: text;
+}
+
+/* The search sheet fills the screen; the field sits at the top, above where the keyboard rises. */
+.sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--chalk);
+  background: var(--turf-deep);
+  border: 0;
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sheet::backdrop {
+  background: var(--turf-deep);
+}
+
+.sheet .field {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: auto auto;
+  align-content: start;
+}
+
+/* As tall as its results, up to the space left under the field. */
+.sheet .inline {
+  max-height: calc(100dvh - 9.5rem);
+}
+
+.sheetHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.context {
+  min-width: 0;
+  font-size: var(--step-1);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.cancel {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }

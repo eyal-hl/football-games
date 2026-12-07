@@ -99,6 +99,8 @@
 
 /* The board keeps readable slots and scrolls sideways on narrow screens. */
 .scroller {
+  min-width: 0; /* a grid item: without this it grows to the board and the page scrolls sideways */
+  position: relative; /* clips the board's visually hidden labels too, which otherwise widen the page */
   overflow-x: auto;
   padding: var(--space-2) var(--space-1) var(--space-4);
   margin: 0 calc(-1 * var(--space-1));

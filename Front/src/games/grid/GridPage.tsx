@@ -134,6 +134,7 @@ const GridPage = () => {
           placeholder="Type a name, e.g. Modrić"
           onPick={onGuess}
           hint={board && <>Guessing for {targetName(board, target)}</>}
+          context={board ? <>Guessing for {targetName(board, target)}</> : undefined}
         />
         <label className={css.field}>
           <span>Criteria</span>

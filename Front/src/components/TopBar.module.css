@@ -34,3 +34,21 @@
   color: var(--chalk);
   border-bottom-color: var(--foil);
 }
+
+.wordmark {
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .bar {
+    gap: var(--space-4);
+  }
+
+  .wordmark {
+    font-size: var(--step-1);
+  }
+
+  .nav {
+    gap: var(--space-4);
+  }
+}

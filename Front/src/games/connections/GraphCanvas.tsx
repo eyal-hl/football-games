@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ForceGraph2D, { ForceGraphMethods, LinkObject, NodeObject } from 'react-force-graph-2d';
-import { teamColor } from './teamColor';
+import { teamColor } from '../../data/teamColor';
 import { Graph, GraphLink, GraphNode, curvature } from './connectionsGraph';
 
 const escape = (s: string) =>
