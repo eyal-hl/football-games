@@ -24,6 +24,7 @@ from models.special_team import SpecialTeamModel
 from models.specials import SpecialsModel
 from models.team_season import TeamSeasonModel
 from models.teams import TeamModel
+from services.players import best_known_first
 from services.teammates import teammates_of
 
 KINDS = ("nationality", "team", "league", "title", "manager", "player")
@@ -83,17 +84,15 @@ class Matching:
 
 async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None) -> Matching:
     """Players who satisfy every Criterion in `refs` (each may be met in a different Season).
-    Players with longer careers (more Squad Memberships) come first; `limit` caps the list, not `total`."""
+    Best-known Players come first (see players.best_known_first); `limit` caps the list, not `total`."""
     if not refs:
         raise InvalidCriterion("Give at least one Criterion")
     if len({code for kind, code in refs if kind == "nationality"}) > 1:
         raise InvalidCriterion("A Player has only one Nationality")
     ids = _ids(refs)
     total = await session.scalar(select(func.count()).select_from(ids.subquery()))
-    career = (select(func.count()).where(PlayerTeamModel.player_id == PlayerModel.player_id)
-              .correlate(PlayerModel).scalar_subquery())
     stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
-            .order_by(career.desc(), PlayerModel.name).limit(limit))
+            .order_by(*best_known_first(), PlayerModel.name).limit(limit))
     return Matching(total=total or 0, players=list((await session.scalars(stmt)).all()))
 
 

@@ -98,7 +98,8 @@
 
 .miniSticker::before {
   content: '';
-  background: radial-gradient(circle at 50% 75%, #9aa79f 0 38%, transparent 39%),
+  background:
+    radial-gradient(circle at 50% 75%, #9aa79f 0 38%, transparent 39%),
     radial-gradient(circle at 50% 30%, #9aa79f 0 18%, transparent 19%), var(--chalk-dim);
 }
 
@@ -108,6 +109,23 @@
 
 .graph {
   width: 15rem;
+}
+
+.tools {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+  color: var(--chalk-dim);
+}
+
+.tools h2 {
+  font-size: var(--step-2);
+  color: var(--chalk);
+}
+
+.tools a {
+  font-weight: 650;
+  color: var(--chalk);
 }
 
 @media (max-width: 40rem) {

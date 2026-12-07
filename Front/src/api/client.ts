@@ -1,5 +1,15 @@
 /** Every call the frontend makes to the backend. Components never call fetch themselves. */
-import { Connection, Criterion, CriterionRef, HistoryEntry, MassConnection, Player } from './types';
+import {
+  Connection,
+  Criterion,
+  CriterionRef,
+  HistoryEntry,
+  MassConnection,
+  Matching,
+  Player,
+  SquadFilters,
+  SquadSearch,
+} from './types';
 
 /** The backend in development; the same origin in production, where the backend serves this app. */
 export const API_BASE = import.meta.env.MODE === 'development' ? 'http://localhost:80' : '';
@@ -26,6 +36,33 @@ export const searchPlayers = (name: string, signal?: AbortSignal) =>
 
 /** Displayable Criteria for the given references, in order. Unknown references are dropped. */
 export const fetchCriteria = (refs: CriterionRef[]) => get<Criterion[]>('/games/grid/criteria', { ref: refs.map(ref) });
+
+let catalogue: Promise<Criterion[]> | null = null;
+
+/** Every Criterion except Players (clubs, Leagues, titles, managers, Nationalities). Loaded once. */
+export const fetchCatalogue = () => {
+  catalogue ??= fetchCriteria([]).catch((e) => {
+    catalogue = null;
+    throw e;
+  });
+  return catalogue;
+};
+
+/** Players who satisfy every Criterion (each in any Season): the count, and the best-known `limit`. */
+export const fetchMatching = (refs: CriterionRef[], signal?: AbortSignal, limit = 200) =>
+  get<Matching>('/games/grid/matching', { ref: refs.map(ref), limit: String(limit) }, signal);
+
+/** Players in a Squad matching every filter in the same Season, one result per Player and Team. */
+export const searchSquads = (filters: SquadFilters, signal?: AbortSignal) =>
+  get<SquadSearch>(
+    '/player_teams/search',
+    Object.fromEntries(
+      Object.entries(filters)
+        .filter(([, v]) => v !== undefined && v !== '')
+        .map(([k, v]) => [k, String(v)])
+    ),
+    signal
+  );
 
 /** Player ids that fit every Cell: result[r][c] for rows[r] and cols[c]. */
 export const fetchBoard = (rows: CriterionRef[], cols: CriterionRef[]) =>

@@ -20,6 +20,14 @@ const TopBar = () => (
         Chain
       </NavLink>
     </nav>
+    <nav aria-label="Look things up" className={`${css.nav} ${css.tools}`}>
+      <NavLink to="/players" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Players
+      </NavLink>
+      <NavLink to="/combos" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Combos
+      </NavLink>
+    </nav>
   </header>
 );
 

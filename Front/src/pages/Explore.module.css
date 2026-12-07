@@ -1,0 +1,343 @@
+/* Players and Combos: look-ups, not games. Quiet forms over Turf, results as a plain list. */
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 60rem;
+  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title {
+  font-size: var(--step-5);
+}
+
+.lede {
+  max-width: 36rem;
+  color: var(--chalk-dim);
+}
+
+/* ---- Filters ---- */
+
+.filters {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.field select,
+.field input {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--step-0);
+  color: var(--ink);
+  background: var(--chalk);
+  border: 2px solid var(--chalk);
+  border-radius: var(--slot-radius);
+}
+
+.field select {
+  padding-right: var(--space-6);
+  background: var(--chalk)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234b5a51' stroke-width='2'/%3E%3C/svg%3E")
+    no-repeat right 0.75rem center;
+  appearance: none;
+}
+
+.field select:focus-visible,
+.field input:focus-visible {
+  outline: none;
+  border-color: var(--foil);
+}
+
+.more,
+.textButton {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---- Before anything is asked: a few ready-made questions ---- */
+
+.examples {
+  display: grid;
+  gap: var(--space-3);
+  color: var(--chalk-dim);
+}
+
+.examples ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px dashed var(--chalk-dim);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.example:hover {
+  border-style: solid;
+  background: rgb(255 255 255 / 0.06);
+}
+
+/* ---- Results ---- */
+
+.results {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.question {
+  font-size: var(--step-3);
+  line-height: 1.1;
+}
+
+.muted {
+  color: var(--chalk-dim);
+}
+
+.bad {
+  color: #ff8a7f;
+  font-weight: 650;
+}
+
+.rows {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-1);
+  font: inherit;
+  text-align: left;
+  color: var(--chalk);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.face {
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  background: var(--chalk-dim);
+}
+
+.who,
+.where {
+  display: grid;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--step-1);
+  font-stretch: var(--semi-condensed);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.club {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.club img {
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.detail {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.narrow {
+  max-width: 10rem;
+}
+
+/* ---- Combos: the conditions, each a removable card joined by "and" ---- */
+
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.condition {
+  display: inline-grid;
+  grid-template-columns: 2rem auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-1) var(--space-2);
+  color: var(--ink);
+  background: var(--chalk);
+  border-radius: var(--slot-radius);
+  box-shadow: inset 0 0 0 2px var(--foil);
+}
+
+.condition img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.condition img.round {
+  object-fit: cover;
+  object-position: top;
+  border-radius: 50%;
+}
+
+.conditionText {
+  display: grid;
+  line-height: 1.15;
+}
+
+.conditionKind {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.conditionName {
+  font-weight: 700;
+}
+
+.and {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--chalk-dim);
+}
+
+.remove {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  font: inherit;
+  font-size: var(--step-1);
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.adders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards .row {
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Phones: the club and seasons go under the name. */
+@media (max-width: 40rem) {
+  .title {
+    font-size: var(--step-4);
+  }
+
+  .question {
+    font-size: var(--step-2);
+  }
+
+  .row {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .where {
+    grid-column: 2;
+  }
+
+  .narrow {
+    max-width: none;
+  }
+}
+
+.conditionItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}

@@ -52,3 +52,13 @@
     gap: var(--space-4);
   }
 }
+
+/* The look-ups sit apart from the games, at the far end. */
+.bar {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.tools {
+  margin-left: auto;
+}

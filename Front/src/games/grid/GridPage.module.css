@@ -62,6 +62,33 @@
   background: rgb(255 255 255 / 0.06);
 }
 
+/* Giving up is a quiet option, not a call to action. */
+.quiet {
+  min-height: 2.75rem;
+  padding: var(--space-3) var(--space-2);
+  font: inherit;
+  color: var(--chalk-dim);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.quiet:hover {
+  color: var(--chalk);
+}
+
+.gaveUp {
+  align-self: center;
+  max-width: 26rem;
+  color: var(--chalk-dim);
+}
+
+.gaveUp strong {
+  color: var(--chalk);
+}
+
 .status {
   display: flex;
   flex-wrap: wrap;
@@ -179,6 +206,23 @@
   cursor: default;
   color: var(--ink-soft);
   background: repeating-linear-gradient(-45deg, #e3e9e2 0 8px, var(--chalk) 8px 16px);
+}
+
+/* After giving up: an answer you didn't find, shown faded so it never reads as one you got. */
+.slot.given {
+  border-style: solid;
+  border-color: #b9c6bd;
+}
+
+.slot.given figure {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+
+.yours {
+  font-size: var(--step--1);
+  color: var(--foil);
+  font-weight: 650;
 }
 
 .count {

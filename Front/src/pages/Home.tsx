@@ -46,7 +46,17 @@ const MiniChain = () => (
         <circle cx={x} cy="70" r="9" fill="#C9D6CD" />
       </g>
     ))}
-    <rect x="182" y="52" width="36" height="46" rx="3" fill="none" stroke="#C9D6CD" strokeWidth="2" strokeDasharray="5 4" />
+    <rect
+      x="182"
+      y="52"
+      width="36"
+      height="46"
+      rx="3"
+      fill="none"
+      stroke="#C9D6CD"
+      strokeWidth="2"
+      strokeDasharray="5 4"
+    />
   </svg>
 );
 
@@ -65,7 +75,10 @@ const Home = () => (
         <MiniAlbum />
         <div className={css.text}>
           <h2>Grid</h2>
-          <p>Fill an album page. Every slot wants a player who fits its row and its column: a club, a league, a country, a trophy.</p>
+          <p>
+            Fill an album page. Every slot wants a player who fits its row and its column: a club, a league, a country,
+            a trophy.
+          </p>
           <span className={css.cta}>Play the grid</span>
         </div>
       </Link>
@@ -85,6 +98,15 @@ const Home = () => (
           <span className={css.cta}>Play the chain</span>
         </div>
       </Link>
+    </section>
+
+    <section className={css.tools} aria-label="Look things up">
+      <h2>Or just look things up</h2>
+      <p>
+        <Link to="/players">Players</Link> finds who was in which squad: a club, a season, a country, a shirt number.{' '}
+        <Link to="/combos">Combos</Link> finds who ticks every box across a whole career: two clubs, a title, a manager,
+        a teammate.
+      </p>
     </section>
   </div>
 );

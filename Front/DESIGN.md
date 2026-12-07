@@ -45,6 +45,16 @@ button that opens a full-screen search sheet: one line saying what you're lookin
 the top (above where the keyboard rises), then the results. Picking closes the sheet, so the
 sticker can be seen landing. Touch targets are at least 44px.
 
+**Grid, giving up:** a quiet text button, never a call to action. Every slot you hadn't filled then
+shows one Player who fits, faded and grey so it never reads as yours, with how many more fit. Tapping
+a slot opens everyone who fits, best-known first, marking the ones you found.
+
+**Players and Combos (look-ups, not games):** a plain form over Turf and a plain list of results, no
+stickers. To keep many options calm: three fields show, the rest sit under "More filters"; the
+search is read back as one sentence ("Goalkeepers in the Premier League in 2003/04"); an empty page
+offers a few ready-made questions instead of a blank form. Combos shows each condition as a card that
+reads like speech ("Played for Chelsea", "Won the Champions League"), joined by "and".
+
 ## Principles
 
 - A slot looks empty until it is filled: dashed outline, the count of Players who fit, nothing else.

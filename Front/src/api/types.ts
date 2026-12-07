@@ -45,3 +45,45 @@ export interface Criterion extends CriterionRef {
   name: string;
   image: string | null;
 }
+
+/** Players who satisfy every Criterion in a list (GET /games/grid/matching): how many, and the best-known. */
+export interface Matching {
+  total: number;
+  players: Player[];
+}
+
+/** What a Squad search asks for. Every filter given must hold in the same Season. */
+export interface SquadFilters {
+  team_id?: string;
+  league_id?: string;
+  /** A Season, by its start year. */
+  year?: number;
+  nationality?: string;
+  player_number?: number;
+  age_at_club?: number;
+  /** Goalkeeper, Defender, Midfielder or Forward (or one exact Transfermarkt position). */
+  position?: string;
+  /** Part of the name. */
+  name?: string;
+}
+
+/** A Player's time at one Team, counting only the Seasons that matched a Squad search. */
+export interface SquadMatch {
+  player_id: number;
+  name: string;
+  img_ref: string;
+  nationality: string | null;
+  birth_date: string | null;
+  team_id: string;
+  team: string;
+  team_img: string;
+  /** e.g. "2010-2012, 2015" */
+  years: string;
+  numbers: number[];
+  position: string | null;
+}
+
+export interface SquadSearch {
+  total: number;
+  results: SquadMatch[];
+}

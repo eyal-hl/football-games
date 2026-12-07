@@ -1,14 +1,14 @@
-"""Player search: best match first, then the longer career."""
+"""Player search: best match first, then the best-known Player."""
 from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
 from services.players import PlayerDataManager
 
 
-async def add(session, pid, name, seasons=0, unaccented=None):
+async def add(session, pid, name, seasons=0, unaccented=None, number=None):
     session.add(PlayerModel(player_id=pid, name=name, name_unaccented=unaccented or name, ref="", img_ref="",
                             nationality=None, birth_date=None))
     for year in range(2000, 2000 + seasons):
-        session.add(PlayerTeamModel(player_id=pid, team_id="a", year=year, player_number=None,
+        session.add(PlayerTeamModel(player_id=pid, team_id="a", year=year, player_number=number,
                                     age_at_club=None, position=None))
     await session.commit()
 
@@ -40,3 +40,9 @@ async def test_without_from_middle_only_names_that_start_with_it(session):
     await add(session, 108, "Lionel Messi", seasons=3)
     await add(session, 109, "Messias", seasons=1)
     assert await names(session, "messi", from_middle=False) == ["Messias"]
+
+
+async def test_seasons_in_a_first_team_shirt_beat_more_seasons_in_reserve(session):
+    await add(session, 107, "Ben Amos", seasons=10, number=40)
+    await add(session, 108, "Wayne Amos", seasons=6, number=10)
+    assert await names(session, "Amos") == ["Wayne Amos", "Ben Amos"]

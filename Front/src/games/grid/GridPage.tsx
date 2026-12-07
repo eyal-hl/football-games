@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchCellAnswers, fetchCriteria } from '../../api/client';
 import { Criterion, CriterionRef, Player } from '../../api/types';
 import defaultPresets from '../../data/defaultPresets.json';
@@ -11,6 +11,7 @@ import {
   Board,
   Target,
   cellKey,
+  cells,
   fillableCount,
   filledCount,
   found,
@@ -55,6 +56,9 @@ const GridPage = () => {
   const [landed, setLanded] = useState<Set<string>>(new Set());
   const [reveal, setReveal] = useState<{ title: string; players: Player[] | null } | null>(null);
   const [career, setCareer] = useState<Player | null>(null);
+  /** After giving up: every slot's Players, best-known first, as they arrive. Null while still playing. */
+  const boardRef = useRef<Criterion[] | null>(null);
+  const [revealed, setRevealed] = useState<Record<string, Player[]> | null>(null);
 
   useEffect(() => {
     let stale = false;
@@ -76,6 +80,7 @@ const GridPage = () => {
     setTarget('all');
     setFeedback(null);
     setLanded(new Set());
+    setRevealed(null);
     let stale = false;
     fetchBoard(dealt.rows, dealt.cols).then((answers) => {
       if (!stale) setBoard((current) => current && withAnswers(current, answers));
@@ -108,15 +113,37 @@ const GridPage = () => {
     }
   };
 
+  const giveUp = () => {
+    if (!board?.answers) return;
+    const dealt = board;
+    setRevealed({});
+    setTarget('all');
+    setFeedback(null);
+    cells(dealt)
+      .filter(([r, c]) => (dealt.answers?.[r]?.[c]?.length ?? 0) > 0)
+      .forEach(([r, c]) =>
+        fetchCellAnswers(dealt.rows[r], dealt.cols[c]).then((players) =>
+          setRevealed((cur) => (cur && boardRef.current === dealt.rows ? { ...cur, [cellKey(r, c)]: players } : cur))
+        )
+      );
+  };
+
   const openReveal = (r: number, c: number) => {
     if (!board) return;
     const title = `${board.rows[r].name} and ${board.cols[c].name}`;
+    const known = revealed?.[cellKey(r, c)];
+    if (known) {
+      setReveal({ title, players: known });
+      return;
+    }
     setReveal({ title, players: null });
     fetchCellAnswers(board.rows[r], board.cols[c]).then((players) =>
       setReveal((cur) => (cur && cur.title === title ? { title, players } : cur))
     );
   };
 
+  boardRef.current = board?.rows ?? null;
+  const foundIds = new Set(board?.guesses.map((g) => g.player.player_id));
   const selected = target === 'all' ? null : target.split('-').map(Number);
 
   return (
@@ -129,13 +156,19 @@ const GridPage = () => {
       </div>
 
       <div className={css.controls}>
-        <PlayerSearch
-          label="Guess a player"
-          placeholder="Type a name, e.g. Modrić"
-          onPick={onGuess}
-          hint={board && <>Guessing for {targetName(board, target)}</>}
-          context={board ? <>Guessing for {targetName(board, target)}</> : undefined}
-        />
+        {revealed ? (
+          <p className={css.gaveUp}>
+            Every slot now shows a player who fits. <strong>Tap a slot to see them all.</strong>
+          </p>
+        ) : (
+          <PlayerSearch
+            label="Guess a player"
+            placeholder="Type a name, e.g. Modrić"
+            onPick={onGuess}
+            hint={board && <>Guessing for {targetName(board, target)}</>}
+            context={board ? <>Guessing for {targetName(board, target)}</> : undefined}
+          />
+        )}
         <label className={css.field}>
           <span>Criteria</span>
           <select value={presetName} onChange={(e) => setPresetName(e.target.value)}>
@@ -159,6 +192,11 @@ const GridPage = () => {
         <button type="button" className={css.secondary} onClick={() => setDeal((d) => d + 1)}>
           New board
         </button>
+        {board?.answers && !revealed && (
+          <button type="button" className={css.quiet} onClick={giveUp}>
+            Give up
+          </button>
+        )}
       </div>
 
       <div className={css.status} aria-live="polite">
@@ -173,7 +211,9 @@ const GridPage = () => {
           </p>
         )}
         {feedback?.kind === 'again' && <p>{feedback.player.name} is already in the album.</p>}
-        {feedback?.kind === 'wait' && <p>Noted {feedback.player.name}. The board is still loading; it counts once it does.</p>}
+        {feedback?.kind === 'wait' && (
+          <p>Noted {feedback.player.name}. The board is still loading; it counts once it does.</p>
+        )}
         {board?.answers && (
           <p className={css.progress}>
             {filledCount(board)} of {fillableCount(board)} slots filled
@@ -218,6 +258,7 @@ const GridPage = () => {
                   const total = board.answers?.[r]?.[c]?.length ?? null;
                   const got = found(board, r, c);
                   const latest = got[got.length - 1];
+                  const shown = !latest && revealed ? revealed[key]?.[0] : undefined;
                   const label =
                     total === null
                       ? `${row.name} and ${col.name}: loading`
@@ -234,12 +275,21 @@ const GridPage = () => {
                         target === key ? css.on : '',
                         total === 0 ? css.empty : '',
                         isComplete(board, r, c) ? css.complete : '',
+                        shown ? css.given : '',
                       ].join(' ')}
-                      onClick={() => setTarget(target === key ? 'all' : key)}
+                      onClick={() => (revealed ? total && openReveal(r, c) : setTarget(target === key ? 'all' : key))}
                     >
                       {total === null && <span className={css.count}>…</span>}
                       {total === 0 && <span className={css.count}>Nobody fits</span>}
-                      {total !== null && total > 0 && !latest && <span className={css.count}>{total} fit</span>}
+                      {total !== null && total > 0 && !latest && !shown && (
+                        <span className={css.count}>{revealed ? '…' : `${total} fit`}</span>
+                      )}
+                      {shown && (
+                        <>
+                          <Sticker key={shown.player_id} name={shown.name} image={shown.img_ref} />
+                          <span className={css.tally}>{total === 1 ? 'Only one' : `+${(total ?? 1) - 1}`}</span>
+                        </>
+                      )}
                       {latest && (
                         <>
                           <Sticker
@@ -262,7 +312,7 @@ const GridPage = () => {
         </div>
       )}
 
-      {board && selected && (
+      {board && selected && !revealed && (
         <div className={css.selection}>
           <p>
             Slot: <strong>{targetName(board, target)}</strong>
@@ -292,13 +342,17 @@ const GridPage = () => {
               <p>Loading…</p>
             ) : (
               <>
-                <p>{reveal.players.length} players fit.</p>
+                <p>
+                  {reveal.players.length === 1 ? 'One player fits' : `${reveal.players.length} players fit`}, best known
+                  first.
+                </p>
                 <ul>
                   {reveal.players.map((p) => (
                     <li key={p.player_id}>
                       <button type="button" className={css.link} onClick={() => setCareer(p)}>
                         {p.name}
                       </button>
+                      {foundIds.has(p.player_id) && <span className={css.yours}> · you found this one</span>}
                     </li>
                   ))}
                 </ul>

@@ -14,6 +14,16 @@ from services.base import BaseDataManager
 SEARCH_LIMIT = 50
 
 
+def best_known_first() -> list:
+    """ORDER BY terms putting better-known Players first. Fame isn't in the data, so this counts Seasons
+    in a first-team shirt (numbers 1-23), which ranks regulars above long-serving reserves; then all Seasons.
+    One score (first-team Seasons x 1000 + all Seasons) so it costs a single lookup per Player."""
+    pt = PlayerTeamModel
+    first_team = case((pt.player_number.between(1, 23), 1000), else_=0)
+    score = select(func.sum(first_team) + func.count()).where(pt.player_id == PlayerModel.player_id)
+    return [score.correlate(PlayerModel).scalar_subquery().desc()]
+
+
 class PlayerDataManager(BaseDataManager):
     async def get_player(self, player_id: int) -> PlayersSlimSchema:
         stmt = select(PlayerModel).where(PlayerModel.player_id == player_id)
@@ -36,12 +46,10 @@ class PlayerDataManager(BaseDataManager):
 
         Ranked by how the name matches: a whole word of it, or all of it ("Messi" in "Lionel Messi"), then the
         start of the name, then the start of a later word, then anywhere. Within a rank, longer
-        careers (more Squad Memberships) first, so the well-known Player comes before his namesakes.
+        best-known first (see `best_known_first`), so the famous Player comes before their namesakes.
         """
         query = unidecode(name).strip().lower()
         full = func.lower(PlayerModel.name_unaccented)
-        career = (select(func.count()).where(PlayerTeamModel.player_id == PlayerModel.player_id)
-                  .correlate(PlayerModel).scalar_subquery())
         rank = case(
             (or_(full == query, full.like(f"{query} %"), full.like(f"% {query}"), full.like(f"% {query} %")), 1),
             (full.like(f"{query}%"), 2),
@@ -50,7 +58,7 @@ class PlayerDataManager(BaseDataManager):
         )
         stmt = (select(PlayerModel)
                 .where(full.like(("%" if search_from_middle else "") + query + "%"))
-                .order_by(rank, career.desc(), PlayerModel.name)
+                .order_by(rank, *best_known_first(), PlayerModel.name)
                 .limit(SEARCH_LIMIT))
         return [PlayersSlimSchema(**model.to_dict()) for model in await self.get_all(stmt)]
 

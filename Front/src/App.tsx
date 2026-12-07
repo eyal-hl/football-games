@@ -4,6 +4,8 @@ import Home from './pages/Home';
 import GridPage from './games/grid/GridPage';
 import ConnectionsPage from './games/connections/ConnectionsPage';
 import ChainPage from './games/chain/ChainPage';
+import PlayersPage from './pages/PlayersPage';
+import CombosPage from './pages/CombosPage';
 
 const App = () => (
   <BrowserRouter>
@@ -14,6 +16,8 @@ const App = () => (
         <Route path="/grid" element={<GridPage />} />
         <Route path="/connections" element={<ConnectionsPage />} />
         <Route path="/chain" element={<ChainPage />} />
+        <Route path="/players" element={<PlayersPage />} />
+        <Route path="/combos" element={<CombosPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>
