@@ -92,8 +92,9 @@ UPDATE players SET fame = COALESCE((
 
 
 class Store:
-    def __init__(self, conn: sqlite3.Connection):
+    def __init__(self, conn: sqlite3.Connection, only_league: Optional[str] = None):
         self.conn = conn
+        self.only_league = only_league  # scrape just this League (a newly added one)
         conn.executescript(SCHEMA)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(players)")}
         if "fame" not in columns:  # databases made before fame existed
@@ -115,8 +116,16 @@ class Store:
     # ---------- reading ----------
 
     def leagues(self) -> List[Tuple[str, str]]:
-        """(name, league_id) for every League we scrape."""
+        """(name, league_id) for every League we scrape, or only the one this run is limited to."""
+        if self.only_league:
+            return self.conn.execute("SELECT name, league_id FROM leagues WHERE league_id = ?",
+                                     (self.only_league,)).fetchall()
         return self.conn.execute("SELECT name, league_id FROM leagues").fetchall()
+
+    def add_league(self, name: str, league_id: str, img_ref: str):
+        self.conn.execute("INSERT OR IGNORE INTO leagues (name, league_id, img_ref) VALUES (?, ?, ?)",
+                          (name, league_id, img_ref))
+        self.conn.commit()
 
     def specials(self) -> List[Tuple[str, str, str]]:
         """(special_id, ref, type) for every Special."""

@@ -24,10 +24,15 @@ STEPS = {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("steps", nargs="+", choices=STEPS)
+    parser.add_argument("--league", help="only this League's id, e.g. to scrape a newly added one")
+    parser.add_argument("--add-league", nargs=3, metavar=("NAME", "LEAGUE_ID", "LOGO_URL"),
+                        help="add a League first (id is <slug>_<Transfermarkt code>, e.g. saudi_pro_league_SA1)")
     args = parser.parse_args()
 
     conn = sqlite3.connect(DB_PATH, timeout=60)
-    store, fetch = Store(conn), Fetcher()
+    store, fetch = Store(conn, only_league=args.league), Fetcher()
+    if args.add_league:
+        store.add_league(*args.add_league)
     start_time = datetime.now()
     for step in args.steps:
         print(f"===== {step} =====")

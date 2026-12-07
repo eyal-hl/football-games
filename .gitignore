@@ -7,3 +7,4 @@ db.sqbpro
 Front/dist/
 .status/
 .cloud.env
+*.log

@@ -160,3 +160,10 @@ def test_an_old_database_gets_the_fame_column():
                  " birth_date DATE, nationality TEXT, ref TEXT)")
     Store(conn)
     assert "fame" in {row[1] for row in conn.execute("PRAGMA table_info(players)")}
+
+
+def test_a_run_can_be_limited_to_one_league():
+    s = Store(sqlite3.connect(":memory:"), only_league="saudi_pro_league_SA1")
+    s.conn.execute("INSERT INTO leagues VALUES ('Premier League', 'premier_league_GB1', NULL)")
+    s.add_league("Saudi Pro League", "saudi_pro_league_SA1", "logo.png")
+    assert s.leagues() == [("Saudi Pro League", "saudi_pro_league_SA1")]
