@@ -197,6 +197,19 @@ PROVIDER="football-games"
 
 TOTAL_STAGES=10
 
+# Windows (Git Bash): the Cloud SDK installer doesn't always put gcloud on PATH, and explorer.exe
+# reports failure even when it opens the page. Use the standard install folder and `start` instead.
+for sdk in "${LOCALAPPDATA:-}/Google/Cloud SDK/google-cloud-sdk/bin"            "/c/Program Files (x86)/Google/Cloud SDK/google-cloud-sdk/bin"; do
+  [[ -d "$sdk" ]] && ! command -v gcloud >/dev/null 2>&1 && PATH="$PATH:$(cygpath -u "$sdk" 2>/dev/null || echo "$sdk")"
+done
+if command -v cmd.exe >/dev/null 2>&1; then
+  open_url() {
+    printf '  %s↗ opening%s %s
+' "$GREEN" "$RESET" "$1"
+    cmd.exe //c start "" "$1" >/dev/null 2>&1 || warn "couldn't open a browser, so visit it manually: $1"
+  }
+fi
+
 banner "Deploy Football Explorer to Google Cloud Run"
 
 # ──────────────────────────────────────────────────────────────────────────
