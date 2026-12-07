@@ -84,3 +84,10 @@ def test_manager_spells_skip_assistant_roles():
 def test_a_replaced_league_is_read_from_its_successor():
     assert pages.league_path("professional_football_league_AR1N", 2023) ==         "/professional_football_league/startseite/wettbewerb/AR1N/saison_id/2023"
     assert pages.league_path("professional_football_league_AR1N", 2024) ==         "/torneo-apertura/startseite/wettbewerb/ARG1/saison_id/2024"
+
+
+def test_peak_market_value():
+    text = (PAGES / "market_value_messi.json").read_text(encoding="utf-8")
+    assert pages.peak_market_value(text) == 180_000_000
+    assert pages.peak_market_value('{"list": []}') is None
+    assert pages.peak_market_value("<html>not json</html>") is None

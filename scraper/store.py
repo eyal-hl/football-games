@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS players (
     birth_date DATE,
     nationality TEXT,
     ref TEXT,
-    fame INTEGER DEFAULT 0   -- how well known, for ranking; set by Store.update_fame()
+    fame INTEGER DEFAULT 0,  -- how well known, for ranking; set by Store.update_fame()
+    peak_value INTEGER       -- highest Transfermarkt market value in euros; NULL if never scraped or none
 );
 CREATE TABLE IF NOT EXISTS playerTeam (
     player_id INTEGER,
@@ -77,18 +78,23 @@ CREATE TABLE IF NOT EXISTS scrapeLog (   -- pages already scraped, so every step
 # The big five Leagues: a first-team Season there counts three times.
 BIG_LEAGUES = ("premier_league_GB1", "primera_division_ES1", "serie_a_IT1", "bundesliga_L1", "ligue_1_FR1")
 
-# Fame isn't on Transfermarkt's squad pages, so it is estimated from the career: Seasons in a first-team
-# shirt (numbers 1-23, so regulars beat long-serving reserves), tripled in the big five Leagues, then every
-# Season as a tie-break.
+# Fame, for ranking Players: mainly the peak Transfermarkt market value, in thousands of euros (Messi's
+# EUR 180m peak is 180000). Market values only exist from about 2004, so for older careers (and Players
+# not scraped yet) a career score stands in: Seasons in a first-team shirt (numbers 1-23, so regulars beat
+# long-serving reserves), 3000 each in the big five Leagues and 1000 elsewhere, plus every Season as a
+# tie-break. It counts half, so a long solid career (Milner: ~69000 -> 34500) stays below real stars.
 FAME_SQL = f"""
-UPDATE players SET fame = COALESCE((
+UPDATE players SET fame = MAX(COALESCE(peak_value, 0) / 1000, COALESCE((
     SELECT SUM(CASE WHEN pt.player_number BETWEEN 1 AND 23
                     THEN CASE WHEN ts.league_id IN {BIG_LEAGUES} THEN 3000 ELSE 1000 END
                     ELSE 0 END) + COUNT(*)
     FROM playerTeam pt
     LEFT JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
-    WHERE pt.player_id = players.player_id), 0)
+    WHERE pt.player_id = players.player_id), 0) / 2)
 """
+
+# Market values start in about 2004; Players in a first-team shirt in a scraped League since then can have one.
+FIRST_VALUED_SEASON = 2003
 
 
 class Store:
@@ -97,8 +103,9 @@ class Store:
         self.only_league = only_league  # scrape just this League (a newly added one)
         conn.executescript(SCHEMA)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(players)")}
-        if "fame" not in columns:  # databases made before fame existed
-            conn.execute("ALTER TABLE players ADD COLUMN fame INTEGER DEFAULT 0")
+        for column, kind in (("fame", "INTEGER DEFAULT 0"), ("peak_value", "INTEGER")):
+            if column not in columns:  # databases made before the column existed
+                conn.execute(f"ALTER TABLE players ADD COLUMN {column} {kind}")
         conn.execute("CREATE INDEX IF NOT EXISTS players_fame ON players (fame)")
 
     def _one(self, sql: str, *args):
@@ -112,6 +119,27 @@ class Store:
         """Recompute every Player's fame from their Squad Memberships (a few seconds)."""
         self.conn.execute(FAME_SQL)
         self.conn.commit()
+
+    def set_peak_value(self, player_id: int, value: Optional[int]):
+        self.conn.execute("UPDATE players SET peak_value = ? WHERE player_id = ?", (value, player_id))
+
+    def value_candidates(self, since: int = FIRST_VALUED_SEASON) -> List[int]:
+        """Players who wore a first-team shirt in a scraped League since `since`, best-known first."""
+        return [row[0] for row in self.conn.execute("""
+            SELECT p.player_id FROM players p WHERE p.player_id IN (
+                SELECT pt.player_id FROM playerTeam pt
+                JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
+                WHERE pt.year >= ? AND pt.player_number BETWEEN 1 AND 23)
+            ORDER BY p.fame DESC, p.player_id""", (since,))]
+
+    def active_players(self, limit: int = 2000) -> List[int]:
+        """The best-known Players in a first-team shirt in a scraped League lately, whose value still moves."""
+        return [row[0] for row in self.conn.execute("""
+            SELECT p.player_id FROM players p WHERE p.player_id IN (
+                SELECT pt.player_id FROM playerTeam pt
+                JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
+                WHERE pt.year >= (SELECT MAX(year) FROM teamSeason) - 1 AND pt.player_number BETWEEN 1 AND 23)
+            ORDER BY p.fame DESC LIMIT ?""", (limit,))]
 
     # ---------- reading ----------
 

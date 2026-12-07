@@ -156,7 +156,23 @@ def test_fame_counts_first_team_seasons_tripled_in_the_big_five(store):
     store.add_team_seasons("premier_league_GB1", 2020, ["t"])
     store.add_team_seasons("l2", 2020, ["u"])
     store.update_fame()
-    assert rows(store, "SELECT player_id, fame FROM players ORDER BY player_id") == [(1, 3001), (2, 2), (3, 1001)]
+    assert rows(store, "SELECT player_id, fame FROM players ORDER BY player_id") == [(1, 1500), (2, 1), (3, 500)]
+
+
+def test_market_values_drive_fame_and_resume(store):
+    store.add_squad([pages.Player(1, "Star", None, None, None, ""), pages.Player(2, "Veteran", None, None, None, "")],
+                    [pages.Membership(1, 2020, 10, "t", None, None), pages.Membership(2, 2020, 5, "t", None, None)])
+    store.add_team_seasons("premier_league_GB1", 2020, ["t"])
+    site = {pages.market_value_path(1): '{"list": [{"y": 5000000}, {"y": 90000000}]}',
+            pages.market_value_path(2): '{"list": []}'}
+    fetch = FakeFetch(site)
+    steps.market_values(fetch, store)
+    store.update_fame()
+    assert rows(store, "SELECT player_id, peak_value, fame FROM players ORDER BY player_id") == [
+        (1, 90_000_000, 90_000), (2, None, 1500)]
+    calls = len(fetch.calls)
+    steps.market_values(fetch, store)  # everything logged: nothing fetched again
+    assert len(fetch.calls) == calls
 
 
 def test_an_old_database_gets_the_fame_column():

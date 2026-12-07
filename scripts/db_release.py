@@ -63,8 +63,10 @@ def publish(db: Path) -> None:
 
 def count(db: Path) -> None:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-    print("/".join(str(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
-                   for table in ("playerTeam", "teamSeason", "specialTeam", "players")))
+    counts = [conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+              for table in ("playerTeam", "teamSeason", "specialTeam", "players")]
+    counts.append(conn.execute("SELECT COALESCE(SUM(peak_value), 0) FROM players").fetchone()[0])
+    print("/".join(map(str, counts)))
     conn.close()
 
 

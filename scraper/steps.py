@@ -2,6 +2,7 @@
 
 Tests pass a fake `fetch` that serves saved pages, and a Store over an in-memory database.
 """
+import time
 from datetime import date
 from typing import Callable, Optional
 
@@ -148,6 +149,39 @@ def _scrape_squads(fetch: Fetch, store: Store, todo, prefix: str, label: str):
 def missing_squads(fetch: Fetch, store: Store):
     """The Squad of every Team-Season in teamSeason that has none yet."""
     _scrape_squads(fetch, store, store.team_seasons_without_squad(), "squad", "Team-Seasons without a Squad")
+
+
+def market_values(fetch: Fetch, store: Store, hours: Optional[float] = None):
+    """Every candidate Player's peak market value (store.value_candidates), best-known first, once each.
+    Logged as `value:<player_id>` (the peak in thousands of euros, or -1 for none), so it resumes. With
+    `hours`, stops after that long, so a time-limited run (CI) still ends cleanly and keeps what it got."""
+    _scrape_values(fetch, store, store.value_candidates(), "value", hours)
+
+
+def refresh_values(fetch: Fetch, store: Store, today: Optional[date] = None):
+    """Peak values again for the best-known active Players, once a month: their values still rise."""
+    month = (today or date.today()).strftime("%Y-%m")
+    _scrape_values(fetch, store, store.active_players(), f"value-{month}", None)
+
+
+def _scrape_values(fetch: Fetch, store: Store, player_ids, prefix: str, hours: Optional[float]):
+    deadline = time.monotonic() + hours * 3600 if hours else None
+    todo = [pid for pid in player_ids if store.logged(f"{prefix}:{pid}") is None]
+    print(f"{len(todo)} Players' market values to fetch ({prefix})")
+    for i, pid in enumerate(todo, 1):
+        if deadline and time.monotonic() > deadline:
+            print(f"Time is up after {i - 1}; the rest next run")
+            break
+        text = fetch(pages.market_value_path(pid))
+        if text is None:
+            continue  # not logged: retried next run
+        peak = pages.peak_market_value(text)
+        store.set_peak_value(pid, peak)
+        store.log(f"{prefix}:{pid}", peak // 1000 if peak else -1)
+        store.commit()
+        if i % 500 == 0:
+            store.update_fame()  # so a long run improves the rankings as it goes
+            print(f"{i}/{len(todo)}")
 
 
 def refresh_squads(fetch: Fetch, store: Store, seasons: int = 2, today: Optional[date] = None):

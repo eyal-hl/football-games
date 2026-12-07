@@ -3,6 +3,7 @@
 Pure functions: paths and HTML in, tuples out. No network, no database.
 Every path is relative to BASE_URL. IDs are slugs: `/real-madrid/...` -> `real_madrid`.
 """
+import json
 from datetime import datetime
 from typing import List, NamedTuple, Optional, Tuple
 
@@ -66,6 +67,21 @@ def league_path(league_id: str, year: Optional[int] = None) -> str:
         _, name, code = successor
     path = f"/{name}/startseite/wettbewerb/{code}"
     return path if year is None else f"{path}/saison_id/{year}"
+
+
+def market_value_path(player_id: int) -> str:
+    """Transfermarkt's market value history for one Player, as JSON (values exist from about 2004)."""
+    return f"/ceapi/marketValueDevelopment/graph/{player_id}"
+
+
+def peak_market_value(text: str) -> Optional[int]:
+    """The highest market value in euros from market_value_path's JSON; None if the Player never had one."""
+    try:
+        points = json.loads(text).get("list") or []
+    except (ValueError, AttributeError):
+        return None
+    values = [p.get("y") for p in points if isinstance(p, dict) and isinstance(p.get("y"), (int, float))]
+    return int(max(values)) if values else None
 
 
 def league_winners_path(league_id: str) -> str:

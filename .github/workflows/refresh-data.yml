@@ -3,7 +3,9 @@
 # minutes cost nothing, and the scraper stays polite (one request at a time, see scraper/fetch.py).
 #
 # What it scrapes: new League Seasons (a new season's tables), the latest 2 Seasons' Squads again (late
-# transfers), Squads for any Team-Season still missing one, and the Specials (titles, managers).
+# transfers), Squads for any Team-Season still missing one, the Specials (titles, managers), peak market
+# values again for the top 2,000 active Players (monthly), and values for Players who have none yet
+# (up to 2 hours a run; the rest next week).
 # Run it by hand from Actions > Refresh data > Run workflow.
 name: Refresh data
 
@@ -41,13 +43,13 @@ jobs:
 
       - name: Scrape
         working-directory: scraper
-        run: python -u main.py league-seasons refresh-squads missing-squads specials
+        run: python -u main.py league-seasons refresh-squads missing-squads specials refresh-values market-values --hours 2
 
       - name: Publish if anything was added
         id: publish
         run: |
           AFTER=$(python scripts/db_release.py count)
-          echo "Squad Memberships: $BEFORE -> $AFTER"
+          echo "Memberships/Team-Seasons/Specials/Players/values: $BEFORE -> $AFTER"
           if [ "$AFTER" != "$BEFORE" ]; then
             python scripts/db_release.py publish
             echo "published=true" >> "$GITHUB_OUTPUT"
