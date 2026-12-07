@@ -256,9 +256,15 @@ stage "Billing"
 if [[ "$(gcloud billing projects describe "$GCP_PROJECT" --format='value(billingEnabled)' 2>/dev/null)" == "True" ]]; then
   say "Billing is already on for $GCP_PROJECT."
 else
-  say "Your billing accounts:"
-  gcloud billing accounts list --format='table(name.basename():label=ID, displayName, open)'
-  ask GCP_BILLING_ACCOUNT "Paste the billing account ID (like 0123AB-4567CD-89EF01):"
+  mapfile -t accounts < <(gcloud billing accounts list --filter=open=true --format='value(name.basename())')
+  if [[ ${#accounts[@]} -eq 1 ]]; then
+    GCP_BILLING_ACCOUNT="${accounts[0]}"
+    say "Linking your billing account ($GCP_BILLING_ACCOUNT) to $GCP_PROJECT."
+  else
+    say "You have ${#accounts[@]} billing accounts (created when you set up billing). Pick the one to pay for this project:"
+    gcloud billing accounts list --format='table(name.basename():label=ID, displayName, open)'
+    ask GCP_BILLING_ACCOUNT "Copy its ID from the list above and paste it:"
+  fi
   write_env GCP_BILLING_ACCOUNT "$GCP_BILLING_ACCOUNT"
   gcloud billing projects link "$GCP_PROJECT" --billing-account="$GCP_BILLING_ACCOUNT"
 fi
@@ -329,7 +335,8 @@ set_var GCP_WIF_PROVIDER "$GCP_WIF_PROVIDER"
 
 # ──────────────────────────────────────────────────────────────────────────
 stage "Budget alert (recommended)"
-say "An email if spending ever passes a few dollars, so a surprise can't grow quietly."
+say "Google Cloud has no hard spending cap; this budget only emails you. The deploy caps the app at"
+say "one instance, so the worst case is about \$65 a month even under constant load."
 open_url "https://console.cloud.google.com/billing/budgets?project=$GCP_PROJECT"
 step "Click 'Create budget', name it 'Football Explorer', scope it to project $GCP_PROJECT."
 step "Set the amount to 5 (USD), keep the 50% / 90% / 100% alerts, and click Finish."
