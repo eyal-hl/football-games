@@ -50,6 +50,8 @@ export interface Criterion extends CriterionRef {
 export interface Matching {
   total: number;
   players: Player[];
+  /** How many of the Criteria players[i] meets. */
+  met: number[];
 }
 
 /** What a Squad search asks for. Every filter given must hold in the same Season. */

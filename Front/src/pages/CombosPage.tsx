@@ -48,11 +48,14 @@ const CombosPage = () => {
     .map(toRef)
     .filter((r): r is CriterionRef => r !== null);
   const key = refs.map(fromRef).join('|');
+  // How many of the conditions a player must meet: all of them unless the URL says fewer.
+  const need = Math.min(Number(params.get('n')) || refs.length, refs.length);
   const [shown, setShown] = useState<Criterion[]>([]);
   const [load, setLoad] = useState<Load | null>(null);
   const [career, setCareer] = useState<Player | null>(null);
 
-  const setRefs = (next: string[]) => setParams(next.length ? { c: next } : {}, { replace: false });
+  const setRefs = (next: string[], n = need) =>
+    setParams(next.length ? { c: next, ...(n < next.length ? { n: String(n) } : {}) } : {}, { replace: false });
   const add = (ref: string) => !key.split('|').includes(ref) && setRefs([...refs.map(fromRef), ref]);
   const remove = (ref: string) => setRefs(refs.map(fromRef).filter((r) => r !== ref));
 
@@ -66,7 +69,7 @@ const CombosPage = () => {
     const controller = new AbortController();
     fetchCriteria(asked).then(setShown, () => undefined);
     setLoad({ state: 'loading' });
-    fetchMatching(asked, controller.signal)
+    fetchMatching(asked, controller.signal, need < asked.length ? need : undefined)
       .then((matching) => setLoad({ state: 'done', matching }))
       .catch(
         (e) =>
@@ -74,13 +77,13 @@ const CombosPage = () => {
           setLoad({
             state: 'error',
             message:
-              asked.filter((r) => r.type === 'nationality').length > 1
+              need === asked.length && asked.filter((r) => r.type === 'nationality').length > 1
                 ? 'A player has only one country here. Remove one of them.'
                 : "Search isn't answering. Is the backend running?",
           })
       );
     return () => controller.abort();
-  }, [key]);
+  }, [key, need]);
 
   const total = load?.state === 'done' ? load.matching.total : null;
 
@@ -123,6 +126,20 @@ const CombosPage = () => {
         </ul>
       )}
 
+      {refs.length >= 2 && (
+        <label className={css.need}>
+          Show players who meet
+          <select value={need} onChange={(e) => setRefs(refs.map(fromRef), Number(e.target.value))}>
+            {Array.from({ length: refs.length }, (_, i) => refs.length - i).map((n) => (
+              <option key={n} value={n}>
+                {n === refs.length ? `all ${n}` : `at least ${n}`}
+              </option>
+            ))}
+          </select>
+          of these
+        </label>
+      )}
+
       <section className={css.adders} aria-label="Add a condition">
         <CriterionPicker
           label={
@@ -162,7 +179,9 @@ const CombosPage = () => {
               {total === null
                 ? 'Looking…'
                 : total === 0
-                  ? 'Nobody fits all of that'
+                  ? need < refs.length
+                    ? `Nobody meets ${need} of those`
+                    : 'Nobody fits all of that'
                   : total === 1
                     ? 'One player fits'
                     : `${total.toLocaleString()} players fit`}
@@ -174,7 +193,8 @@ const CombosPage = () => {
           {load?.state === 'error' && <p className={css.bad}>{load.message}</p>}
           {load?.state === 'done' && load.matching.total > load.matching.players.length && (
             <p className={css.muted}>
-              The {load.matching.players.length} with the longest careers. Add a condition to narrow it.
+              The first {load.matching.players.length}
+              {need < refs.length ? ', most conditions met first, then best known' : ', best known first'}.
             </p>
           )}
           {load?.state === 'done' && load.matching.total === 0 && (
@@ -182,13 +202,20 @@ const CombosPage = () => {
           )}
           {load?.state === 'done' && (
             <ul className={css.cards}>
-              {load.matching.players.map((p) => (
+              {load.matching.players.map((p, i) => (
                 <li key={p.player_id}>
                   <button type="button" className={css.row} onClick={() => setCareer(p)}>
                     <img src={p.img_ref} alt="" className={css.face} loading="lazy" />
                     <span className={css.who}>
                       <span className={css.name}>{p.name}</span>
-                      {p.birth_date && <span className={css.detail}>b. {p.birth_date.slice(0, 4)}</span>}
+                      <span className={css.detail}>
+                        {[
+                          need < refs.length && `${load.matching.met[i]} of ${refs.length}`,
+                          p.birth_date && `b. ${p.birth_date.slice(0, 4)}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
                     </span>
                   </button>
                 </li>

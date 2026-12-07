@@ -48,9 +48,16 @@ export const fetchCatalogue = () => {
   return catalogue;
 };
 
-/** Players who satisfy every Criterion (each in any Season): the count, and the best-known `limit`. */
-export const fetchMatching = (refs: CriterionRef[], signal?: AbortSignal, limit = 200) =>
-  get<Matching>('/games/grid/matching', { ref: refs.map(ref), limit: String(limit) }, signal);
+/**
+ * Players who satisfy every Criterion, or `atLeast` of them (each in any Season): the count, and the first
+ * `limit`, most Criteria met first, then best-known.
+ */
+export const fetchMatching = (refs: CriterionRef[], signal?: AbortSignal, atLeast?: number, limit = 200) =>
+  get<Matching>(
+    '/games/grid/matching',
+    { ref: refs.map(ref), limit: String(limit), ...(atLeast ? { at_least: String(atLeast) } : {}) },
+    signal
+  );
 
 /** Players in a Squad matching every filter in the same Season, one result per Player and Team. */
 export const searchSquads = (filters: SquadFilters, signal?: AbortSignal) =>

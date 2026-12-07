@@ -107,3 +107,18 @@ async def test_position_number_and_decade(session):
 async def test_new_kinds_have_names(session):
     found = await criteria.resolve(session, [("number", "10"), ("decade", "1980"), ("position", "Forward")])
     assert [c.name for c in found] == ["#10", "1980s", "Forward"]
+
+
+async def test_at_least_some_of_the_criteria(session):
+    # A: 1, 2, 3. B: 1, 3, 4, 6. C: 5, 6. Two of the three: 1 (A, B), 3 (A, B), 6 (B, C).
+    refs = [("team", "a"), ("team", "b"), ("team", "c")]
+    result = await criteria.matching(session, refs, at_least=2)
+    assert {p.player_id for p in result.players} == {1, 3, 6} and result.total == 3 and result.met == [2, 2, 2]
+    one = await criteria.matching(session, refs, at_least=1)
+    assert one.total == 6
+
+
+async def test_at_least_allows_criteria_that_cannot_all_hold(session):
+    # Two Nationalities can't both hold, but "one of them" can.
+    result = await criteria.matching(session, [("nationality", "Spain"), ("nationality", "Brazil")], at_least=1)
+    assert {p.player_id for p in result.players} == {3, 4, 5}

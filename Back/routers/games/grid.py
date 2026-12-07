@@ -1,4 +1,4 @@
-from typing import List
+from typing import List, Optional
 
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -37,18 +37,22 @@ async def get_board(row: List[str] = Query(default=[], description="Row Criteria
 class MatchingSchema(BaseModel):
     total: int
     players: List[PlayersSlimSchema]
+    met: List[int]  # how many of the Criteria players[i] meets
 
 
 @router.get("/matching", response_model=MatchingSchema)
 async def get_matching(ref: List[str] = Query(default=[], description="Every Criterion to satisfy, 'kind:code', repeated"),
                        limit: int = Query(default=200, le=1000),
+                       at_least: Optional[int] = Query(default=None, ge=1, description="Meet only this many of them"),
                        session: AsyncSession = Depends(create_session)):
-    """Players who satisfy every given Criterion (in any Seasons): the count, and the best-known `limit` of them."""
+    """Players who satisfy every given Criterion, or `at_least` of them (in any Seasons): the count, and the
+    first `limit` (most Criteria met first, then best-known)."""
     try:
-        result = await criteria.matching(session, [criteria.parse_ref(r) for r in ref], limit)
+        result = await criteria.matching(session, [criteria.parse_ref(r) for r in ref], limit, at_least)
     except criteria.InvalidCriterion as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return MatchingSchema(total=result.total, players=[PlayersSlimSchema(**p.to_dict()) for p in result.players])
+    return MatchingSchema(total=result.total, players=[PlayersSlimSchema(**p.to_dict()) for p in result.players],
+                          met=result.met)
 
 
 @router.get("/all_answers", response_model=List[PlayersSlimSchema])

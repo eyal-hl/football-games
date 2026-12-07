@@ -341,3 +341,24 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* "Show players who meet [all 5] of these": a select set inside a sentence. */
+.need {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--chalk-dim);
+}
+
+.need select {
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--foil);
+  border: 0;
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}

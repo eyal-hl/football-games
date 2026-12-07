@@ -15,7 +15,7 @@ import pathlib
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, func, select
+from sqlalchemy import Select, and_, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.leagues import LeagueModel
@@ -86,22 +86,38 @@ async def catalogue(session: AsyncSession) -> List[Criterion]:
 
 @dataclass
 class Matching:
-    """Players who satisfy every Criterion in a list: how many in all, and the best-known first."""
+    """Players who satisfy enough Criteria in a list: how many in all, and the list (most Criteria met
+    first, then best-known first), with how many Criteria each one meets (`met[i]` for `players[i]`)."""
     total: int
     players: List[PlayerModel]
+    met: List[int]
 
 
-async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None) -> Matching:
-    """Players who satisfy every Criterion in `refs` (each may be met in a different Season).
-    Best-known Players come first (see players.best_known_first); `limit` caps the list, not `total`."""
+async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None,
+                   at_least: Optional[int] = None) -> Matching:
+    """Players who satisfy at least `at_least` of the Criteria in `refs` (all of them by default); each
+    Criterion may be met in a different Season. `limit` caps the list, not `total`."""
     if not refs:
         raise InvalidCriterion("Give at least one Criterion")
-    _check_compatible(refs)
-    ids = _ids(refs)
-    total = await session.scalar(select(func.count()).select_from(ids.subquery()))
-    stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
-            .order_by(*best_known_first(), PlayerModel.name).limit(limit))
-    return Matching(total=total or 0, players=list((await session.scalars(stmt)).all()))
+    need = len(refs) if at_least is None else max(1, min(at_least, len(refs)))
+    if need == len(refs):
+        _check_compatible(refs)
+        ids = _ids(refs)
+        total = await session.scalar(select(func.count()).select_from(ids.subquery()))
+        stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
+                .order_by(*best_known_first(), PlayerModel.name).limit(limit))
+        players = list((await session.scalars(stmt)).all())
+        return Matching(total=total or 0, players=players, met=[len(refs)] * len(players))
+
+    # One row per (Player, Criterion met), then keep the Players with enough rows.
+    hits = union_all(*(_satisfying(r).distinct() for r in refs)).subquery()
+    met = func.count().label("met")
+    counts = select(hits.c[0].label("player_id"), met).group_by(hits.c[0]).having(func.count() >= need).subquery()
+    total = await session.scalar(select(func.count()).select_from(counts))
+    stmt = (select(PlayerModel, counts.c.met).join(counts, counts.c.player_id == PlayerModel.player_id)
+            .order_by(counts.c.met.desc(), *best_known_first(), PlayerModel.name).limit(limit))
+    rows = (await session.execute(stmt)).all()
+    return Matching(total=total or 0, players=[r[0] for r in rows], met=[r[1] for r in rows])
 
 
 async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:
