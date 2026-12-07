@@ -19,6 +19,9 @@ const TopBar = () => (
       <NavLink to="/chain" className={({ isActive }) => (isActive ? css.active : undefined)}>
         Chain
       </NavLink>
+      <NavLink to="/who-am-i" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Who am I?
+      </NavLink>
     </nav>
     <nav aria-label="Look things up" className={`${css.nav} ${css.tools}`}>
       <NavLink to="/players" className={({ isActive }) => (isActive ? css.active : undefined)}>

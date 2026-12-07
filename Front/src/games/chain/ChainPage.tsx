@@ -6,17 +6,11 @@ import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
 import ClubList from './ClubList';
 import { Chain, ChainPlayer, Link, extend, isSolved, last, newChain, steps, undo } from './chain';
+import { POOLS } from '../../data/pools';
 import css from './ChainPage.module.css';
 
 const EASY_KEY = 'chainEasyMode';
 const POOL_KEY = 'chainPool';
-
-/** Who random pairs are drawn from: the N best-known Players. */
-const POOLS = [
-  { size: 300, label: 'Stars' },
-  { size: 1500, label: 'Well known' },
-  { size: 6000, label: 'Deep cuts' },
-];
 
 const pickTwo = (pool: ChainPlayer[]): [ChainPlayer, ChainPlayer] => {
   const a = pool[Math.floor(Math.random() * pool.length)];
