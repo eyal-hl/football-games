@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { cellKey, fillableCount, filledCount, found, guess, isComplete, newBoard, newlyFound, withAnswers } from './gridBoard';
+import {
+  cellKey,
+  fillableCount,
+  filledCount,
+  found,
+  guess,
+  isComplete,
+  newBoard,
+  newlyFound,
+  withAnswers,
+} from './gridBoard';
 import { Criterion } from '../../api/types';
 
 const criterion = (type: Criterion['type'], code: string): Criterion => ({ type, code, name: code, image: null });
@@ -25,6 +35,12 @@ describe('newBoard', () => {
     const board = newBoard(pool, 2, 2, firstPick);
     expect(board.cols.map((c) => c.code)).toEqual(['Spain', 'Brazil']);
     expect(board.rows.map((c) => c.code)).toEqual(['a', 'b']);
+  });
+
+  it('never puts a birth decade on a row either', () => {
+    const board = newBoard([criterion('decade', '1980'), criterion('team', 'a')], 1, 1, firstPick);
+    expect(board.cols.map((c) => c.code)).toEqual(['1980']);
+    expect(board.rows.map((c) => c.code)).toEqual(['a']);
   });
 
   it('shrinks instead of leaving empty Criteria when the pool is too small', () => {

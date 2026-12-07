@@ -16,6 +16,9 @@ const READS: Record<Criterion['type'], string> = {
   manager: 'Played under',
   nationality: 'From',
   player: 'Played with',
+  position: 'Played as',
+  number: 'Wore',
+  decade: 'Born in the',
 };
 
 const toRef = (text: string): CriterionRef | null => {
@@ -123,10 +126,12 @@ const CombosPage = () => {
       <section className={css.adders} aria-label="Add a condition">
         <CriterionPicker
           label={
-            shown.length ? 'And a club, league, title, manager or country' : 'A club, league, title, manager or country'
+            shown.length
+              ? 'And another'
+              : 'A club, league, title, manager, country, position, shirt number or birth decade'
           }
-          placeholder="e.g. Chelsea, Serie A, Zidane"
-          kinds={['team', 'league', 'title', 'manager', 'nationality']}
+          placeholder="e.g. Chelsea, Zidane, #10, 1980s"
+          kinds={['team', 'league', 'title', 'manager', 'nationality', 'position', 'number', 'decade']}
           onPick={(c) => add(fromRef(c))}
         />
         <PlayerSearch

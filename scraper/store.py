@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS players (
     img_ref TEXT,
     birth_date DATE,
     nationality TEXT,
-    ref TEXT
+    ref TEXT,
+    fame INTEGER DEFAULT 0   -- how well known, for ranking; set by Store.update_fame()
 );
 CREATE TABLE IF NOT EXISTS playerTeam (
     player_id INTEGER,
@@ -73,16 +74,42 @@ CREATE TABLE IF NOT EXISTS scrapeLog (   -- pages already scraped, so every step
 """
 
 
+# The big five Leagues: a first-team Season there counts three times.
+BIG_LEAGUES = ("premier_league_GB1", "primera_division_ES1", "serie_a_IT1", "bundesliga_L1", "ligue_1_FR1")
+
+# Fame isn't on Transfermarkt's squad pages, so it is estimated from the career: Seasons in a first-team
+# shirt (numbers 1-23, so regulars beat long-serving reserves), tripled in the big five Leagues, then every
+# Season as a tie-break.
+FAME_SQL = f"""
+UPDATE players SET fame = COALESCE((
+    SELECT SUM(CASE WHEN pt.player_number BETWEEN 1 AND 23
+                    THEN CASE WHEN ts.league_id IN {BIG_LEAGUES} THEN 3000 ELSE 1000 END
+                    ELSE 0 END) + COUNT(*)
+    FROM playerTeam pt
+    LEFT JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
+    WHERE pt.player_id = players.player_id), 0)
+"""
+
+
 class Store:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
         conn.executescript(SCHEMA)
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(players)")}
+        if "fame" not in columns:  # databases made before fame existed
+            conn.execute("ALTER TABLE players ADD COLUMN fame INTEGER DEFAULT 0")
+        conn.execute("CREATE INDEX IF NOT EXISTS players_fame ON players (fame)")
 
     def _one(self, sql: str, *args):
         row = self.conn.execute(sql, args).fetchone()
         return row[0] if row else None
 
     def commit(self):
+        self.conn.commit()
+
+    def update_fame(self):
+        """Recompute every Player's fame from their Squad Memberships (a few seconds)."""
+        self.conn.execute(FAME_SQL)
         self.conn.commit()
 
     # ---------- reading ----------

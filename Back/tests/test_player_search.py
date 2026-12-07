@@ -4,11 +4,11 @@ from models.players import PlayerModel
 from services.players import PlayerDataManager
 
 
-async def add(session, pid, name, seasons=0, unaccented=None, number=None):
+async def add(session, pid, name, seasons=0, unaccented=None, fame=None):
     session.add(PlayerModel(player_id=pid, name=name, name_unaccented=unaccented or name, ref="", img_ref="",
-                            nationality=None, birth_date=None))
+                            nationality=None, birth_date=None, fame=seasons if fame is None else fame))
     for year in range(2000, 2000 + seasons):
-        session.add(PlayerTeamModel(player_id=pid, team_id="a", year=year, player_number=number,
+        session.add(PlayerTeamModel(player_id=pid, team_id="a", year=year, player_number=None,
                                     age_at_club=None, position=None))
     await session.commit()
 
@@ -42,7 +42,14 @@ async def test_without_from_middle_only_names_that_start_with_it(session):
     assert await names(session, "messi", from_middle=False) == ["Messias"]
 
 
-async def test_seasons_in_a_first_team_shirt_beat_more_seasons_in_reserve(session):
-    await add(session, 107, "Ben Amos", seasons=10, number=40)
-    await add(session, 108, "Wayne Amos", seasons=6, number=10)
+async def test_the_better_known_player_comes_first(session):
+    await add(session, 107, "Ben Amos", seasons=10, fame=10)
+    await add(session, 108, "Wayne Amos", seasons=6, fame=6000)
     assert await names(session, "Amos") == ["Wayne Amos", "Ben Amos"]
+
+
+async def test_well_known_lists_the_most_famous_first(session):
+    await add(session, 107, "Ben Amos", fame=10)
+    await add(session, 108, "Wayne Amos", fame=6000)
+    found = await PlayerDataManager(session).well_known(limit=2)
+    assert [p.name for p in found] == ["Wayne Amos", "Ben Amos"]

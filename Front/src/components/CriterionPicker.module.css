@@ -76,3 +76,10 @@
 .clear:hover {
   color: var(--ink);
 }
+
+.optionGlyph {
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink-soft);
+}

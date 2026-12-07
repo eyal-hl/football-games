@@ -48,3 +48,13 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* A number, position or decade, set like a shirt number: condensed, heavy, foil. */
+.glyph {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--foil);
+  font-variant-numeric: tabular-nums;
+}

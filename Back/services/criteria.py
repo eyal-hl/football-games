@@ -9,6 +9,7 @@ into displayable Criteria and answers Cells. Nothing outside it should know how 
 maps to tables, or how Transfermarkt image URLs are sized.
 """
 import json
+from datetime import date
 from dataclasses import dataclass
 import pathlib
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -24,10 +25,15 @@ from models.special_team import SpecialTeamModel
 from models.specials import SpecialsModel
 from models.team_season import TeamSeasonModel
 from models.teams import TeamModel
+from services.player_team import POSITION_GROUPS
 from services.players import best_known_first
 from services.teammates import teammates_of
 
-KINDS = ("nationality", "team", "league", "title", "manager", "player")
+KINDS = ("nationality", "team", "league", "title", "manager", "player", "position", "number", "decade")
+# A Player has only one of these, so two different ones can never share an Answer.
+SINGLE_VALUED = ("nationality", "decade")
+NUMBERS = range(1, 100)
+DECADES = range(1950, 2010, 10)
 _SPECIAL_KIND = {"league_winner": "title", "cup_winner": "title", "manager": "manager"}
 _FLAGS: Dict[str, str] = json.loads(
     (pathlib.Path(__file__).parent.parent / "data" / "flags.json").read_text(encoding="utf-8"))
@@ -68,7 +74,10 @@ async def catalogue(session: AsyncSession) -> List[Criterion]:
     teams = await session.scalars(select(TeamModel.team_id))
     leagues = await session.scalars(select(LeagueModel.league_id))
     specials = await session.execute(select(SpecialsModel.type, SpecialsModel.special_id))
-    refs = ([("nationality", n) for n in sorted(nationalities.all())]
+    refs = ([("position", p) for p in POSITION_GROUPS]
+            + [("number", str(n)) for n in NUMBERS]
+            + [("decade", str(d)) for d in DECADES]
+            + [("nationality", n) for n in sorted(nationalities.all())]
             + [("league", code) for code in leagues.all()]
             + [("team", code) for code in teams.all()]
             + [(_SPECIAL_KIND[t], code) for t, code in specials.all() if t in _SPECIAL_KIND])
@@ -87,8 +96,7 @@ async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] 
     Best-known Players come first (see players.best_known_first); `limit` caps the list, not `total`."""
     if not refs:
         raise InvalidCriterion("Give at least one Criterion")
-    if len({code for kind, code in refs if kind == "nationality"}) > 1:
-        raise InvalidCriterion("A Player has only one Nationality")
+    _check_compatible(refs)
     ids = _ids(refs)
     total = await session.scalar(select(func.count()).select_from(ids.subquery()))
     stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
@@ -117,9 +125,14 @@ async def board(session: AsyncSession, rows: List[Ref], cols: List[Ref]) -> List
 
 
 async def _cell_ids(session: AsyncSession, a: Ref, b: Ref) -> List[int]:
-    if a[0] == b[0] == "nationality" and a[1] != b[1]:
-        raise InvalidCriterion("A Player has only one Nationality")
+    _check_compatible([a, b])
     return list((await session.scalars(_ids([a, b]).order_by(PlayerModel.player_id))).all())
+
+
+def _check_compatible(refs: List[Ref]) -> None:
+    for kind in SINGLE_VALUED:
+        if len({code for k, code in refs if k == kind}) > 1:
+            raise InvalidCriterion(f"A Player has only one {kind}")
 
 
 def _ids(refs: List[Ref]) -> Select:
@@ -151,6 +164,20 @@ def _satisfying(ref: Ref) -> Select:
                     .join(SpecialTeamModel, and_(SpecialTeamModel.team_id == pt.team_id,
                                                  SpecialTeamModel.year == pt.year))
                     .where(SpecialTeamModel.special_id == code))
+        case "position":
+            if code not in POSITION_GROUPS:
+                raise InvalidCriterion(f"Unknown position {code!r}")
+            return select(pt.player_id).where(pt.position.in_(POSITION_GROUPS[code]))
+        case "number":
+            if not code.isdigit():
+                raise InvalidCriterion(f"A shirt number, got {code!r}")
+            return select(pt.player_id).where(pt.player_number == int(code))
+        case "decade":
+            if not (code.isdigit() and int(code) % 10 == 0):
+                raise InvalidCriterion(f"A decade like 1980, got {code!r}")
+            start = int(code)
+            return select(PlayerModel.player_id).where(PlayerModel.birth_date >= date(start, 1, 1),
+                                                       PlayerModel.birth_date < date(start + 10, 1, 1))
         case "player":
             if not code.isdigit():
                 raise InvalidCriterion(f"Player code must be a player_id, got {code!r}")
@@ -167,6 +194,15 @@ async def _lookup(session: AsyncSession, refs: List[Ref]) -> Dict[Ref, Criterion
     def add(kind, code, name, image):
         found[(kind, code)] = Criterion(type=kind, code=code, name=name, image=image)
 
+    for code in codes["position"]:
+        if code in POSITION_GROUPS:
+            add("position", code, code, None)
+    for code in codes["number"]:
+        if code.isdigit():
+            add("number", code, f"#{int(code)}", None)
+    for code in codes["decade"]:
+        if code.isdigit():
+            add("decade", code, f"{code}s", None)
     for code in codes["nationality"]:
         add("nationality", code, code, _FLAGS.get(code))
     if codes["team"]:

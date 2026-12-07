@@ -131,6 +131,30 @@
     {
       "type": "player",
       "code": "3111"
+    },
+    {
+      "type": "position",
+      "code": "Goalkeeper"
+    },
+    {
+      "type": "number",
+      "code": "10"
+    },
+    {
+      "type": "number",
+      "code": "7"
+    },
+    {
+      "type": "number",
+      "code": "9"
+    },
+    {
+      "type": "decade",
+      "code": "1980"
+    },
+    {
+      "type": "decade",
+      "code": "1990"
     }
   ],
   "Ligat haal": [
@@ -315,6 +339,22 @@
     {
       "type": "nationality",
       "code": "England"
+    },
+    {
+      "type": "number",
+      "code": "7"
+    },
+    {
+      "type": "number",
+      "code": "10"
+    },
+    {
+      "type": "position",
+      "code": "Goalkeeper"
+    },
+    {
+      "type": "decade",
+      "code": "1990"
     }
   ]
 }

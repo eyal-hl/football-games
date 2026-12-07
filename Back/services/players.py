@@ -15,16 +15,17 @@ SEARCH_LIMIT = 50
 
 
 def best_known_first() -> list:
-    """ORDER BY terms putting better-known Players first. Fame isn't in the data, so this counts Seasons
-    in a first-team shirt (numbers 1-23), which ranks regulars above long-serving reserves; then all Seasons.
-    One score (first-team Seasons x 1000 + all Seasons) so it costs a single lookup per Player."""
-    pt = PlayerTeamModel
-    first_team = case((pt.player_number.between(1, 23), 1000), else_=0)
-    score = select(func.sum(first_team) + func.count()).where(pt.player_id == PlayerModel.player_id)
-    return [score.correlate(PlayerModel).scalar_subquery().desc()]
+    """ORDER BY terms putting better-known Players first, by the `fame` the scraper stores (see FAME_SQL in
+    scraper/store.py: first-team Seasons, tripled in the big five Leagues)."""
+    return [PlayerModel.fame.desc()]
 
 
 class PlayerDataManager(BaseDataManager):
+    async def well_known(self, limit: int, offset: int = 0) -> List[PlayersSlimSchema]:
+        """The best-known Players, most famous first: the pool the Chain and Who am I? draw from."""
+        stmt = select(PlayerModel).order_by(*best_known_first(), PlayerModel.player_id).offset(offset).limit(limit)
+        return [PlayersSlimSchema(**model.to_dict()) for model in await self.get_all(stmt)]
+
     async def get_player(self, player_id: int) -> PlayersSlimSchema:
         stmt = select(PlayerModel).where(PlayerModel.player_id == player_id)
         model = await self.get_one(stmt)

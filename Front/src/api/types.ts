@@ -36,7 +36,7 @@ export interface HistoryEntry {
 
 /** How a Preset names a Criterion. The backend turns these into full Criteria. */
 export interface CriterionRef {
-  type: 'nationality' | 'team' | 'league' | 'title' | 'manager' | 'player';
+  type: 'nationality' | 'team' | 'league' | 'title' | 'manager' | 'player' | 'position' | 'number' | 'decade';
   code: string;
 }
 

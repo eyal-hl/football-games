@@ -64,6 +64,18 @@ export const searchSquads = (filters: SquadFilters, signal?: AbortSignal) =>
     signal
   );
 
+const wellKnown = new Map<number, Promise<Player[]>>();
+
+/** The `limit` best-known Players, most famous first. Each size is loaded once. */
+export const fetchWellKnown = (limit: number) => {
+  if (!wellKnown.has(limit)) {
+    const load = get<Player[]>('/players/well_known', { limit: String(limit) });
+    load.catch(() => wellKnown.delete(limit));
+    wellKnown.set(limit, load);
+  }
+  return wellKnown.get(limit) as Promise<Player[]>;
+};
+
 /** Player ids that fit every Cell: result[r][c] for rows[r] and cols[c]. */
 export const fetchBoard = (rows: CriterionRef[], cols: CriterionRef[]) =>
   get<number[][][]>('/games/grid/board', { row: rows.map(ref), col: cols.map(ref) });

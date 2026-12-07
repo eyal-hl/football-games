@@ -48,8 +48,9 @@ async def session():
         for t in "abcde":
             s.add(TeamModel(team_id=t, name=f"Team {t.upper()}", league_id="l1", ref="", img_ref=""))
         for pid, nat in NATIONALITY.items():
+            seasons = sum(pid in players for players in SQUADS.values())  # stands in for the scraper's fame
             s.add(PlayerModel(player_id=pid, name=f"P{pid}", name_unaccented=f"P{pid}", ref="", img_ref="",
-                              nationality=nat, birth_date=None))
+                              nationality=nat, birth_date=None, fame=seasons))
         for (team, season), players in SQUADS.items():
             for pid in players:
                 s.add(PlayerTeamModel(player_id=pid, team_id=team, year=season, player_number=None,

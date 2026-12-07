@@ -54,6 +54,16 @@
   accent-color: var(--foil);
 }
 
+.pool {
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--chalk);
+  background: var(--turf-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--slot-radius);
+}
+
 .custom summary {
   display: flex;
   align-items: center;

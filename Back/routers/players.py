@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from backend.session import create_session
@@ -22,6 +22,13 @@ async def get_nationalities(
         session: Session = Depends(create_session)
 ) -> List[str]:
     return await PlayerDataManager(session).get_nationalities()
+
+
+@router.get("/well_known", response_model=List[PlayersSlimSchema])
+async def get_well_known(limit: int = Query(default=500, ge=1, le=5000), offset: int = Query(default=0, ge=0),
+                         session: Session = Depends(create_session)) -> List[PlayersSlimSchema]:
+    """The best-known Players, most famous first (by their stored fame)."""
+    return await PlayerDataManager(session).well_known(limit, offset)
 
 
 @router.get("/{player_id}", response_model=PlayersSlimSchema)

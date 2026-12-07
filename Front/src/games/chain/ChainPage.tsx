@@ -1,7 +1,6 @@
 import { CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
-import { fetchConnection, fetchPath } from '../../api/client';
+import { fetchConnection, fetchPath, fetchWellKnown } from '../../api/client';
 import { Connection, Player } from '../../api/types';
-import famous from '../../data/famousPlayers.json';
 import { teamColor } from '../../data/teamColor';
 import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
@@ -9,13 +8,20 @@ import ClubList from './ClubList';
 import { Chain, ChainPlayer, Link, extend, isSolved, last, newChain, steps, undo } from './chain';
 import css from './ChainPage.module.css';
 
-const FAMOUS: ChainPlayer[] = famous;
 const EASY_KEY = 'chainEasyMode';
+const POOL_KEY = 'chainPool';
 
-const pickTwo = (): [ChainPlayer, ChainPlayer] => {
-  const a = FAMOUS[Math.floor(Math.random() * FAMOUS.length)];
+/** Who random pairs are drawn from: the N best-known Players. */
+const POOLS = [
+  { size: 300, label: 'Stars' },
+  { size: 1500, label: 'Well known' },
+  { size: 6000, label: 'Deep cuts' },
+];
+
+const pickTwo = (pool: ChainPlayer[]): [ChainPlayer, ChainPlayer] => {
+  const a = pool[Math.floor(Math.random() * pool.length)];
   let b = a;
-  while (b.player_id === a.player_id) b = FAMOUS[Math.floor(Math.random() * FAMOUS.length)];
+  while (b.player_id === a.player_id) b = pool[Math.floor(Math.random() * pool.length)];
   return [a, b];
 };
 
@@ -26,9 +32,7 @@ type Note = { kind: 'bad' | 'plain'; text: string } | null;
 
 /** The chains found so far, shortest first; each one avoids the middle Players of those before it. */
 type Shortest =
-  | { state: 'loading' }
-  | { state: 'none' }
-  | { state: 'done'; routes: Link[][]; more: 'idle' | 'loading' | 'none' };
+  { state: 'loading' } | { state: 'none' } | { state: 'done'; routes: Link[][]; more: 'idle' | 'loading' | 'none' };
 
 /** The Players between start and end on every route shown, for the next search to step around. */
 const middles = (routes: Link[][]) => routes.flatMap((links) => links.slice(0, -1).map((l) => l.player.player_id));
@@ -117,6 +121,7 @@ const ChainPage = () => {
   const [shortest, setShortest] = useState<Shortest | null>(null);
   const [customFrom, setCustomFrom] = useState<Player | null>(null);
   const [easy, setEasy] = useState(() => localStorage.getItem(EASY_KEY) === '1');
+  const [poolSize, setPoolSize] = useState(() => Number(localStorage.getItem(POOL_KEY)) || POOLS[0].size);
   const strandEnd = useRef<HTMLLIElement>(null);
 
   const toggleEasy = (on: boolean) => {
@@ -131,11 +136,12 @@ const ChainPage = () => {
   };
 
   /** A random pair of well-known players who weren't teammates themselves. */
-  const randomPair = async () => {
+  const randomPair = async (size = poolSize) => {
     setBusy(true);
     try {
+      const pool = await fetchWellKnown(size);
       for (let attempt = 0; attempt < 6; attempt++) {
-        const [a, b] = pickTwo();
+        const [a, b] = pickTwo(pool);
         if ((await fetchConnection(a.player_id, b.player_id)).length === 0 || attempt === 5) {
           start(a, b);
           return;
@@ -230,7 +236,7 @@ const ChainPage = () => {
       <header className={css.head}>
         <div className={css.titleRow}>
           <h1 className={css.title}>Chain</h1>
-          <button type="button" className={css.secondary} onClick={randomPair} disabled={busy}>
+          <button type="button" className={css.secondary} onClick={() => randomPair()} disabled={busy}>
             New pair
           </button>
         </div>
@@ -240,6 +246,25 @@ const ChainPage = () => {
             : 'Picking two players…'}
         </p>
         <div className={css.options}>
+          <label className={css.easy}>
+            Pairs from
+            <select
+              className={css.pool}
+              value={poolSize}
+              onChange={(e) => {
+                const size = Number(e.target.value);
+                setPoolSize(size);
+                localStorage.setItem(POOL_KEY, String(size));
+                randomPair(size);
+              }}
+            >
+              {POOLS.map((p) => (
+                <option key={p.size} value={p.size}>
+                  {p.label} (top {p.size.toLocaleString()})
+                </option>
+              ))}
+            </select>
+          </label>
           <label className={css.easy}>
             <input type="checkbox" checked={easy} onChange={(e) => toggleEasy(e.target.checked)} />
             Easy mode: show every club
@@ -347,7 +372,7 @@ const ChainPage = () => {
                     {shortest.more === 'loading' ? 'Looking for another route…' : 'Show another route'}
                   </button>
                 )}
-                <button type="button" className={css.primary} onClick={randomPair} disabled={busy}>
+                <button type="button" className={css.primary} onClick={() => randomPair()} disabled={busy}>
                   Play another pair
                 </button>
               </div>

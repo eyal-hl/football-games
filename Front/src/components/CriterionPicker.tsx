@@ -13,6 +13,9 @@ const KIND_NAME: Record<Criterion['type'], string> = {
   manager: 'Manager',
   nationality: 'Country',
   player: 'Teammate',
+  position: 'Position',
+  number: 'Shirt number',
+  decade: 'Born',
 };
 
 interface CriterionPickerProps {
@@ -123,7 +126,13 @@ const CriterionPicker = ({ label, placeholder, kinds, onPick, value, onClear }: 
               onMouseEnter={() => setActive(i)}
               onClick={() => pick(c)}
             >
-              {c.image ? <img src={c.image} alt="" className={`${css.optionImage} ${css[c.type]}`} /> : <span />}
+              {c.image ? (
+                <img src={c.image} alt="" className={`${css.optionImage} ${css[c.type]}`} />
+              ) : (
+                <span className={css.optionGlyph}>
+                  {c.type === 'decade' ? c.code.slice(2) : c.type === 'number' ? '#' : ''}
+                </span>
+              )}
               <span className={look.name}>{c.name}</span>
               {kinds.length > 1 && <span className={look.born}>{KIND_NAME[c.type]}</span>}
             </li>

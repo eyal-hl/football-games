@@ -85,3 +85,25 @@ async def test_matching_rejects_two_nationalities_and_no_criteria(session):
         await criteria.matching(session, [("nationality", "Spain"), ("team", "a"), ("nationality", "Brazil")])
     with pytest.raises(criteria.InvalidCriterion):
         await criteria.matching(session, [])
+
+
+async def test_position_number_and_decade(session):
+    from sqlalchemy import update
+    from datetime import date
+    from models.player_team import PlayerTeamModel
+    from models.players import PlayerModel
+    await session.execute(update(PlayerTeamModel).where(PlayerTeamModel.player_id == 3, PlayerTeamModel.year == 2012,
+                                                        PlayerTeamModel.team_id == "b")
+                          .values(position="Goalkeeper", player_number=1))
+    await session.execute(update(PlayerModel).where(PlayerModel.player_id.in_([2, 3])).values(birth_date=date(1985, 5, 1)))
+    # Wore #1 and played for A, at any time: only 3 (who wore it at B).
+    assert await answers(session, ("number", "1"), ("team", "a")) == {3}
+    assert await answers(session, ("position", "Goalkeeper"), ("nationality", "Spain")) == {3}
+    assert await answers(session, ("decade", "1980"), ("team", "e")) == {2, 3}
+    with pytest.raises(criteria.InvalidCriterion):
+        await answers(session, ("decade", "1980"), ("decade", "1990"))
+
+
+async def test_new_kinds_have_names(session):
+    found = await criteria.resolve(session, [("number", "10"), ("decade", "1980"), ("position", "Forward")])
+    assert [c.name for c in found] == ["#10", "1980s", "Forward"]

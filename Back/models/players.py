@@ -15,3 +15,5 @@ class PlayerModel(SQLModel):
     nationality: Mapped[Optional[str]] = mapped_column("nationality")
     birth_date: Mapped[Optional[date]] = mapped_column("birth_date")
     name_unaccented: Mapped[str] = mapped_column("name_unaccented")
+    # How well known, for ranking: computed by the scraper (scraper/store.py, FAME_SQL) from the career.
+    fame: Mapped[int] = mapped_column("fame", default=0)

@@ -23,9 +23,12 @@ export interface Board {
 
 export const cellKey = (row: number, col: number): Target => `${row}-${col}`;
 
+/** Kinds a Player has only one of: two of the same kind can never share an Answer. */
+const SINGLE_VALUED: Criterion['type'][] = ['nationality', 'decade'];
+
 /**
- * A new board with Criteria drawn at random from `pool`. Rows never use a Nationality, because
- * two Nationalities can't share an Answer. The board shrinks if the pool is too small.
+ * A new board with Criteria drawn at random from `pool`. Rows never use a Nationality or a birth
+ * decade, because two of those can't share an Answer. The board shrinks if the pool is too small.
  */
 export const newBoard = (pool: Criterion[], rowCount: number, colCount: number, random = Math.random): Board => {
   const remaining = [...pool];
@@ -41,7 +44,7 @@ export const newBoard = (pool: Criterion[], rowCount: number, colCount: number, 
     return taken;
   };
   const cols = take(colCount, () => true);
-  const rows = take(rowCount, (c) => c.type !== 'nationality');
+  const rows = take(rowCount, (c) => !SINGLE_VALUED.includes(c.type));
   return { rows, cols, answers: null, guesses: [] };
 };
 
@@ -82,7 +85,8 @@ export const newlyFound = (before: Board, after: Board, playerId: number): [numb
   );
 
 /** How many Cells have at least one Player found. */
-export const filledCount = (board: Board): number => cells(board).filter(([r, c]) => found(board, r, c).length > 0).length;
+export const filledCount = (board: Board): number =>
+  cells(board).filter(([r, c]) => found(board, r, c).length > 0).length;
 
 /** How many Cells at least one Player fits (the Cells that can be filled at all). */
 export const fillableCount = (board: Board): number =>

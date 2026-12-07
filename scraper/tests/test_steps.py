@@ -139,3 +139,24 @@ def test_league_winners(store):
     [(special_id, ref, type_)] = store.specials()
     assert (special_id, ref, type_) == ("premier_league_GB1_winner", "/premier_league/erfolge/wettbewerb/GB1",
                                         "league_winner")
+
+
+def test_fame_counts_first_team_seasons_tripled_in_the_big_five(store):
+    store.conn.execute("INSERT INTO leagues VALUES ('Liga Two', 'l2', NULL)")
+    store.add_squad(
+        [pages.Player(1, "Regular", None, None, None, ""), pages.Player(2, "Reserve", None, None, None, ""),
+         pages.Player(3, "Abroad", None, None, None, "")],
+        [pages.Membership(1, 2020, 8, "t", None, None), pages.Membership(2, 2020, 40, "t", None, None),
+         pages.Membership(2, 2021, 40, "t", None, None), pages.Membership(3, 2020, 9, "u", None, None)])
+    store.add_team_seasons("premier_league_GB1", 2020, ["t"])
+    store.add_team_seasons("l2", 2020, ["u"])
+    store.update_fame()
+    assert rows(store, "SELECT player_id, fame FROM players ORDER BY player_id") == [(1, 3001), (2, 2), (3, 1001)]
+
+
+def test_an_old_database_gets_the_fame_column():
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE players (player_id INTEGER PRIMARY KEY, name TEXT, name_unaccented TEXT, img_ref TEXT,"
+                 " birth_date DATE, nationality TEXT, ref TEXT)")
+    Store(conn)
+    assert "fame" in {row[1] for row in conn.execute("PRAGMA table_info(players)")}

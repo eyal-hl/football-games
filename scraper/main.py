@@ -32,5 +32,6 @@ if __name__ == "__main__":
     for step in args.steps:
         print(f"===== {step} =====")
         STEPS[step](fetch, store)
+    store.update_fame()
     print("Finished in " + str(datetime.now() - start_time))
     conn.close()

@@ -29,7 +29,7 @@ async def test_a_special_is_only_found_under_its_own_kind(session):
 
 async def test_catalogue_lists_every_kind_but_players(session):
     kinds = {c.type for c in await criteria.catalogue(session)}
-    assert kinds == {"nationality", "league", "team", "title", "manager"}
+    assert kinds == {"nationality", "league", "team", "title", "manager", "position", "number", "decade"}
 
 
 @pytest.mark.parametrize("ref, expected", [("team:real_madrid", ("team", "real_madrid")),
