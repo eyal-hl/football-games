@@ -1,0 +1,79 @@
+# Checks on every push and pull request; on main, build one image and deploy it to Cloud Run.
+# Code comes from the commit, data from the latest data Release (ADR 0004).
+# New data only? Run this workflow by hand (Actions > Deploy > Run workflow).
+#
+# The deploy job needs these repository variables (Settings > Secrets and variables > Actions > Variables),
+# which scripts/setup_cloud.sh sets: GCP_PROJECT, GCP_REGION, GCP_WIF_PROVIDER, GCP_SERVICE_ACCOUNT.
+# Until they exist, only the checks run.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Front/package-lock.json
+      - name: Backend tests
+        working-directory: Back
+        run: pip install -r requirements-dev.txt && python -m pytest
+      - name: Scraper tests
+        working-directory: scraper
+        run: pip install -r requirements.txt && python -m pytest
+      - name: Frontend lint, tests, build
+        working-directory: Front
+        run: npm ci && npm run lint && npm test && npm run build
+
+  deploy:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.GCP_PROJECT != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless sign-in to Google Cloud
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/football/explorer:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the latest data
+        run: python scripts/db_release.py fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the image
+        run: docker build -t "$IMAGE" .
+      - name: Smoke-test the image
+        run: |
+          docker run -d --name app -p 8080:8080 "$IMAGE"
+          for i in $(seq 1 30); do curl -sf localhost:8080/players/search?name=messi >/dev/null && break; sleep 1; done
+          curl -sf "localhost:8080/players/search?name=messi" | grep -q player_id
+          curl -sf localhost:8080/chain | grep -q '<div id="root">'
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Push the image
+        run: |
+          gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+          docker push "$IMAGE"
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy football-explorer --image "$IMAGE" --region ${{ vars.GCP_REGION }} \
+            --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 3 --quiet
+          echo "Live at $(gcloud run services describe football-explorer --region ${{ vars.GCP_REGION }} --format 'value(status.url)')" >> "$GITHUB_STEP_SUMMARY"

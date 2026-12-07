@@ -1,14 +1,11 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
-import pathlib
 import uvicorn
-templates = Jinja2Templates(directory="templates")
-
 
 from const import (
+    FRONT_DIST,
     OPEN_API_DESCRIPTION,
     OPEN_API_TITLE,
 )
@@ -28,7 +25,8 @@ app = FastAPI(
     swagger_ui_parameters={"defaultModelsExpandDepth": -1}
 )
 
-app.mount("/assets", StaticFiles(directory=pathlib.Path(__file__).parent / 'static'), name="static")
+if (FRONT_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONT_DIST / "assets"), name="assets")
 
 app.add_middleware(
     CORSMiddleware,
@@ -39,11 +37,6 @@ app.add_middleware(
 )
 
 
-@app.get("/favicon.ico")
-async def get_favicon():
-    return FileResponse("static/favicon.ico")
-
-
 app.include_router(leagues.router)
 app.include_router(players.router)
 app.include_router(player_team.router)
@@ -51,10 +44,16 @@ app.include_router(teams.router)
 app.include_router(specials.router)
 app.include_router(games.router)
 
-@app.get("/{full_path:path}")
-async def catch_all(request: Request, full_path: str):
-    print("full_path: "+full_path)
-    return templates.TemplateResponse("index.html", {"request": request})
+@app.get("/{full_path:path}", include_in_schema=False)
+async def frontend(full_path: str):
+    """The built frontend: a file from its root (favicon.svg), else index.html, for client-side routes."""
+    if not (FRONT_DIST / "index.html").is_file():
+        raise HTTPException(404, "No built frontend. Run `npm run build` in Front/, or use the Vite dev server.")
+    file = (FRONT_DIST / full_path).resolve()
+    if full_path and file.is_file() and file.is_relative_to(FRONT_DIST.resolve()):
+        return FileResponse(file)
+    return FileResponse(FRONT_DIST / "index.html")
+
 
 if __name__=="__main__":
     uvicorn.run("main:app",host='0.0.0.0', port=80, reload=True, workers=1)

@@ -6,16 +6,18 @@ Football Explorer: football trivia games (Grid Game, Connections Game, Chain Gam
 
 | Path | What it is |
 | --- | --- |
-| `db.db` | The SQLite database. It's committed, it's the only data store, and it's about 525k Squad Memberships. See ADR 0001. |
+| `db.db` | The SQLite database, the only data store (about 670k Squad Memberships). **Not in git**: it ships as a GitHub Release asset (ADR 0004). Get it with `python scripts/db_release.py fetch`; after a scrape, publish it with `python scripts/db_release.py publish`. |
 | `Back/` | FastAPI + async SQLAlchemy API. It's read-only over `db.db`. The flow is `routers/` → `services/` → `models/`, and `schemas/` holds the response shapes. `services/<resource>.py` holds plain `DataManager` query classes. **`services/teammates.py` is the only place the Teammates rule lives** (Connection, mass Connections, Path, and the `teammates_of` subquery the Grid uses), so reuse it rather than re-joining `playerTeam` on team and Season. **`services/criteria.py` owns Grid Criteria**: each kind is defined there once (as the set of Players satisfying it), with display names and images, behind `GET /games/grid/criteria?ref=kind:code`; `GET /games/grid/board?row=..&col=..` answers a whole board in one request. The frontend never maps types or rewrites image URLs. |
 | `Front/` | React 18 + Vite + TypeScript, plain CSS modules on the tokens in `src/styles/tokens.css` (no component kit). **Read `Front/DESIGN.md` before changing how anything looks.** `src/api/` has every backend call (`client.ts`) and its shapes (`types.ts`); `src/components/` the shared pieces (player search, sticker, Criterion badge, career, sheet); `src/games/grid/`, `src/games/connections/` and `src/games/chain/` each game's page plus its pure, tested state module (`gridBoard.ts`, `connectionsGraph.ts`, `chain.ts`), which the React components only render; `src/data/` the Grid Presets (`{type, code}` references), club colours, and the famous Players the Chain picks random pairs from. |
 | `scraper/` | Transfermarkt scraper that writes `db.db`. Run it from `scraper/` as `python main.py <step>...`. `pages.py` turns Transfermarkt HTML into tuples (pure, tested against saved pages in `scraper/tests/pages/`), `store.py` owns the schema and every write, `fetch.py` fetches politely, and `steps.py` holds the steps: `squads` (every current Team, walking back to the latest Season we have), `league-winners`, `specials`, `league-seasons` (which League each Team was in, Season by Season), `missing-squads`, `refresh-squads` (re-scrapes the latest 2 Seasons to pick up late transfers). Steps are resumable through the `scrapeLog` table. `status.py OUT_DIR --job Name=log` snapshots what `db.db` holds and how scrape jobs are doing, as JSON for the progress dashboard. See ADR 0003 for what is covered. |
+| `scripts/` | `db_release.py` (fetch or publish `db.db` through GitHub Releases) and `setup_cloud.sh` (a one-time wizard that sets up Google Cloud and the GitHub variables the deploy workflow needs). |
+| `Dockerfile`, `.github/workflows/deploy.yml` | Deployment. The Dockerfile builds `Front/`, then makes one Python image holding the API, `Front/dist` and `db.db`, in the repo's own layout under `/app`. The workflow runs every check on each push and PR. On `main` it also fetches the latest data Release, builds and smoke-tests the image, and deploys it to Cloud Run. It skips the deploy until `setup_cloud.sh` has set the `GCP_*` repo variables. New data only? Re-run the workflow by hand. |
 | `Visualizer/` | Ad-hoc analysis notebooks over `db.db`. Untracked and not part of the app. |
 | `selects_to_remember.txt` | Handy hand-written SQL queries against `db.db`. |
 
 ## Running things
 
-Backend (port 80, auto-reload). Run it from `Back/`, because `const.py` resolves `../db.db` only when the working directory is named `Back`:
+Backend (port 80, auto-reload). `const.py` finds `db.db` and `Front/dist` relative to the repo, and the `FOOTBALL_DB` and `FOOTBALL_FRONT` env vars override them. A fresh clone needs `python scripts/db_release.py fetch` first:
 
 ```
 cd Back
@@ -35,7 +37,7 @@ Checks:
 
 ```
 cd Back && pip install -r requirements-dev.txt && python -m pytest   # in-memory SQLite fixture, see tests/conftest.py
-cd scraper && python -m pytest  # saved pages + fake fetch, no network
+cd scraper && pip install -r requirements.txt && python -m pytest  # saved pages + fake fetch, no network
 cd Front && npm test          # vitest; pure modules only (no DOM)
 cd Front && npm run lint      # must pass with 0 warnings
 cd Front && npm run build     # runs tsc, so type errors fail the build
@@ -53,7 +55,8 @@ The full API docs are at `http://localhost/docs` while the backend is running.
 
 ## Gotchas
 
-- **Production serves the frontend from the backend.** After `npm run build`, copy `Front/dist/assets/*` into `Back/static/` and `Front/dist/index.html` into `Back/templates/`. Nothing automates this, so the committed `Back/static` bundle can be older than `Front/src`.
+- **Production serves the frontend from the backend.** The backend serves `Front/dist` (built by `npm run build`, or by the Dockerfile) and answers every unknown path with `index.html`, for client-side routes. In development, use the Vite server instead.
+- Data and code deploy separately. A deploy takes the code at the commit and the **latest data Release**, so committing never ships data. Publish a Release first.
 - Use the `CONTEXT.md` terms in code and prose. In the UI, words follow how fans talk ("slot", "players who fit"); see `Front/DESIGN.md`.
 - `.claude/launch.json` defines `backend` (port 80) and `frontend` (Vite, port 5173) for previewing the app.
 - A Team's League is per Season: `teamSeason(team_id, year, league_id)`. `teams.league_id` is only the *current* League. Join `teamSeason` for anything Season-specific.

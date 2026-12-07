@@ -4,9 +4,13 @@ from typing import (
     Final,
     List,
 )
-CURRENT_FOLDER = os.path.basename(os.getcwd())
+from pathlib import Path
 
-DB_PATH = "../db.db" if CURRENT_FOLDER=="Back" else "db.db"
+ROOT = Path(__file__).resolve().parent.parent
+# The repo layout, in the Docker image too: db.db and Front/dist sit beside Back/.
+DB_PATH = os.environ.get("FOOTBALL_DB", str(ROOT / "db.db"))
+# The built frontend (`npm run build`), served by the backend in production.
+FRONT_DIST = Path(os.environ.get("FOOTBALL_FRONT", ROOT / "Front" / "dist"))
 
 # # Open API parameters
 OPEN_API_TITLE: Final = "what"

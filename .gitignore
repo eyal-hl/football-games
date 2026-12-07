@@ -1,4 +1,9 @@
 .idea
 .vscode
-*.dockerdb.db-journal
+*.docker
+db.db
+db.db-journal
+db.sqbpro
+Front/dist/
 .status/
+.cloud.env

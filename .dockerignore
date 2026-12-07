@@ -1,0 +1,9 @@
+# Only Back/, Front/ and db.db go into the image.
+*
+!Back/
+!Front/
+!db.db
+Back/tests/
+**/__pycache__/
+Front/node_modules/
+Front/dist/
