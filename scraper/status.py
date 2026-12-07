@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 from const import DB_PATH
 
-STEP_PREFIX = {"missing-squads": "squad", "refresh-squads": "refresh"}
+STEP_PREFIX = {"missing-squads": "squad", "refresh-squads": "refresh", "market-values": "value"}
 
 
 def rows(db, sql, *args):
@@ -39,6 +39,7 @@ def overview(db, now):
         {"metric": "Team-Seasons missing a Squad", "value": one(db, """
             SELECT count(*) FROM teamSeason ts WHERE NOT EXISTS
             (SELECT 1 FROM playerTeam pt WHERE pt.team_id = ts.team_id AND pt.year = ts.year)""")},
+        {"metric": "Players with a market value", "value": one(db, "SELECT count(peak_value) FROM players")},
         {"metric": "Latest Season with Squads", "value": latest},
         {"metric": "Teams with a Squad in the latest Season", "value": one(
             db, "SELECT count(DISTINCT team_id) FROM playerTeam WHERE year = ?", latest)},
@@ -101,7 +102,7 @@ def job_rows(db, name, path):
         last = i == len(steps) - 1
         status = "done" if (not last or finished) else ("failed" if failed else "running")
         done = total = None
-        m = re.findall(r"^(\d+) Team-Seasons", text.split(f"===== {step} =====")[-1], re.M) if step in STEP_PREFIX else []
+        m = re.findall(r"^(\d+) (?:Team-Seasons|Players' market values)", text.split(f"===== {step} =====")[-1], re.M) if step in STEP_PREFIX else []
         if m:
             total = int(m[0])
             done = min(total, one(db, "SELECT count(*) FROM scrapeLog WHERE page LIKE ?", f"{STEP_PREFIX[step]}:%"))
