@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  suitsLevel,
   cellKey,
   fillableCount,
   filledCount,
@@ -108,5 +109,23 @@ describe('progress', () => {
   it('counts filled and fillable Cells', () => {
     expect(fillableCount(board)).toBe(3);
     expect(filledCount(guess(board, player(3), '1-1'))).toBe(1);
+  });
+});
+
+describe('levels', () => {
+  const stars = new Set([1, 2]);
+
+  it('easy: every slot has a Star who fits', () => {
+    expect(suitsLevel([[[1, 9], [2]]], 'easy', stars)).toBe(true);
+    expect(suitsLevel([[[1, 9], [9]]], 'easy', stars)).toBe(false);
+  });
+
+  it('no level takes a slot nobody fits', () => {
+    for (const level of ['easy', 'normal', 'hard'] as const) expect(suitsLevel([[[1], []]], level, stars)).toBe(false);
+  });
+
+  it('hard: at most a third of the slots have a Star', () => {
+    expect(suitsLevel([[[1], [9], [8]]], 'hard', stars)).toBe(true);
+    expect(suitsLevel([[[1], [2], [8]]], 'hard', stars)).toBe(false);
   });
 });

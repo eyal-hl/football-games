@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchBoard, fetchCellAnswers, fetchCriteria } from '../../api/client';
+import { fetchBoard, fetchCellAnswers, fetchCriteria, fetchWellKnown } from '../../api/client';
+import { LEVELS, Level, readLevel } from '../../data/levels';
+import { POOLS } from '../../data/pools';
 import { Criterion, CriterionRef, Player } from '../../api/types';
 import defaultPresets from '../../data/defaultPresets.json';
 import CriterionBadge from '../../components/CriterionBadge';
@@ -19,6 +21,7 @@ import {
   isComplete,
   newBoard,
   newlyFound,
+  suitsLevel,
   withAnswers,
 } from './gridBoard';
 import StatsLine from '../../components/StatsLine';
@@ -39,6 +42,7 @@ const loadPresets = (): Presets => {
 };
 
 const SIZES = [3, 4, 5];
+const LEVEL_KEY = 'gridLevel';
 
 type Feedback =
   | { kind: 'placed'; player: Player; count: number }
@@ -50,6 +54,7 @@ const GridPage = () => {
   const presets = useMemo(loadPresets, []);
   const [presetName, setPresetName] = useState(Object.keys(presets)[0]);
   const [size, setSize] = useState(4);
+  const [level, setLevel] = useState<Level>(() => readLevel(LEVEL_KEY));
   const [pool, setPool] = useState<Criterion[] | null>(null);
   const [poolError, setPoolError] = useState(false);
   const [deal, setDeal] = useState(0);
@@ -85,13 +90,30 @@ const GridPage = () => {
     setLanded(new Set());
     setRevealed(null);
     let stale = false;
-    fetchBoard(dealt.rows, dealt.cols).then((answers) => {
-      if (!stale) setBoard((current) => current && withAnswers(current, answers));
-    });
+    // Deals again (a few times at most) until the board suits the level; shows the first deal meanwhile.
+    (async () => {
+      const stars = new Set((await fetchWellKnown(POOLS[0].size).catch(() => [])).map((p) => p.player_id));
+      let candidate = dealt;
+      for (let attempt = 0; attempt < 8 && !stale; attempt++) {
+        if (attempt > 0) candidate = newBoard(pool, size, size);
+        const answers = await fetchBoard(candidate.rows, candidate.cols);
+        if (stale) return;
+        if (suitsLevel(answers, level, stars) || attempt === 7 || stars.size === 0) {
+          if (candidate === dealt) setBoard((current) => current && withAnswers(current, answers));
+          else {
+            // A different board than the one shown: start it fresh (a guess made in the meantime is dropped).
+            setBoard(withAnswers(candidate, answers));
+            setTarget('all');
+            setFeedback(null);
+          }
+          return;
+        }
+      }
+    })().catch(() => undefined);
     return () => {
       stale = true;
     };
-  }, [pool, size, deal]);
+  }, [pool, size, deal, level]);
 
   const targetName = (b: Board, t: Target) => {
     if (t === 'all') return 'the whole board';
@@ -194,6 +216,24 @@ const GridPage = () => {
             {SIZES.map((s) => (
               <option key={s} value={s}>
                 {s} by {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={css.field}>
+          <span>Level</span>
+          <select
+            className="turf-select"
+            value={level}
+            onChange={(e) => {
+              const next = e.target.value as Level;
+              localStorage.setItem(LEVEL_KEY, next);
+              setLevel(next);
+            }}
+          >
+            {LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
               </option>
             ))}
           </select>

@@ -3,11 +3,23 @@
  * each at any point in their career. Three wrong names end the round. Pure: the page fetches who fits.
  */
 import { Criterion, CriterionRef, Player } from '../../api/types';
+import { Level } from '../../data/levels';
 
 export const MAX_MISSES = 3;
 /** A round is only worth playing if this few to this many Players fit. */
 export const FEWEST = 5;
 export const MOST = 150;
+
+/**
+ * Whether a draw suits a level, from how many fit (`total`) and the best-known of them (`top`, most famous
+ * first). Easy: 10 to 150 fit, 4 or more of them Stars. Normal: 5 to 150 fit. Hard: 5 to 40 fit, at most one Star.
+ */
+export const suitsLevel = (level: Level, total: number, top: Player[], stars: Set<number>): boolean => {
+  const starCount = top.filter((p) => stars.has(p.player_id)).length;
+  if (level === 'easy') return total >= 10 && total <= MOST && starCount >= 4;
+  if (level === 'hard') return total >= FEWEST && total <= 40 && starCount <= 1;
+  return total >= FEWEST && total <= MOST;
+};
 
 export interface Round {
   criteria: Criterion[];

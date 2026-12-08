@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchCriteria, fetchMatching } from '../../api/client';
+import { fetchCriteria, fetchMatching, fetchWellKnown } from '../../api/client';
+import { LEVELS, Level, readLevel } from '../../data/levels';
+import { POOLS } from '../../data/pools';
 import { Criterion, CriterionRef, Player } from '../../api/types';
 import defaultPresets from '../../data/defaultPresets.json';
 import CriterionBadge from '../../components/CriterionBadge';
@@ -10,13 +12,14 @@ import PlayerCareer from '../../components/PlayerCareer';
 import Sheet from '../../components/Sheet';
 import Sticker from '../../components/Sticker';
 import { shareLink } from '../../components/share';
-import { FEWEST, MOST, Round, draw, giveUp, guess, livesLeft, newRound, toRef, wasFound } from './whoFits';
+import { Round, draw, suitsLevel, giveUp, guess, livesLeft, newRound, toRef, wasFound } from './whoFits';
 import StatsLine from '../../components/StatsLine';
 import { useResult } from '../../components/useResult';
 import { track } from '../../components/track';
 import css from './WhoFitsPage.module.css';
 
 const COUNT_KEY = 'whoFitsCount';
+const LEVEL_KEY = 'whoFitsLevel';
 const POOL: CriterionRef[] = (defaultPresets as Record<string, CriterionRef[]>).default;
 
 /** At most this many conditions in a round you make yourself. */
@@ -34,6 +37,7 @@ type Note = { kind: 'good' | 'bad' | 'plain'; text: string } | null;
 const WhoFitsPage = () => {
   const [params, setParams] = useSearchParams();
   const [count, setCount] = useState(() => Number(localStorage.getItem(COUNT_KEY)) || 2);
+  const [level, setLevel] = useState<Level>(() => readLevel(LEVEL_KEY));
   const [round, setRound] = useState<Round | null>(null);
   const [error, setError] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -56,7 +60,7 @@ const WhoFitsPage = () => {
   };
 
   /** A new round: the Criteria in the link, or a random draw with a fair number of players who fit. */
-  const next = async (n = count, shared: CriterionRef[] = []) => {
+  const next = async (n = count, shared: CriterionRef[] = [], lvl = level) => {
     const mine = ++deal.current;
     setRound(null);
     setError(false);
@@ -68,10 +72,12 @@ const WhoFitsPage = () => {
         if (criteria.length && (await play(criteria, mine))) return;
       }
       pool.current ??= await fetchCriteria(POOL);
-      for (let attempt = 0; attempt < 12; attempt++) {
+      const stars = new Set((await fetchWellKnown(POOLS[0].size)).map((p) => p.player_id));
+      for (let attempt = 0; attempt < 16; attempt++) {
         const criteria = draw(pool.current, n);
-        const { total } = await fetchMatching(criteria, undefined, undefined, [], 1);
-        if ((total >= FEWEST && total <= MOST) || attempt === 11) {
+        const { total, players } = await fetchMatching(criteria, undefined, undefined, [], 20);
+        if (mine !== deal.current) return;
+        if (suitsLevel(lvl, total, players, stars) || attempt === 15) {
           if (total > 0 && (await play(criteria, mine))) return;
         }
       }
@@ -181,8 +187,27 @@ const WhoFitsPage = () => {
               next(n);
             }}
           >
-            <option value={2}>2, easier</option>
-            <option value={3}>3, harder</option>
+            <option value={2}>2</option>
+            <option value={3}>3</option>
+          </select>
+        </label>
+        <label className={css.pool}>
+          Level
+          <select
+            className="turf-select"
+            value={level}
+            onChange={(e) => {
+              const lvl = e.target.value as Level;
+              setLevel(lvl);
+              localStorage.setItem(LEVEL_KEY, lvl);
+              next(count, [], lvl);
+            }}
+          >
+            {LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </label>
         <details className={css.custom} ref={customBox}>

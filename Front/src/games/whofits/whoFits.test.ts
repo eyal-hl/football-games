@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Criterion, Player } from '../../api/types';
-import { MAX_MISSES, draw, giveUp, guess, livesLeft, newRound, wasFound } from './whoFits';
+import { MAX_MISSES, draw, giveUp, guess, livesLeft, newRound, suitsLevel, wasFound } from './whoFits';
 
 const p = (id: number) => ({ player_id: id, name: `P${id}` }) as Player;
 const c = (type: Criterion['type'], code: string) => ({ type, code, name: code, image: null }) as Criterion;
@@ -39,5 +39,27 @@ describe('draw', () => {
       const picked = draw(pool, 3, random);
       expect(picked.filter((x) => x.type === 'nationality' || x.type === 'decade').length).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe('levels', () => {
+  const stars = new Set([1, 2, 3, 4, 5]);
+  const top = (...ids: number[]) => ids.map(p);
+
+  it('easy wants plenty who fit, Stars among them', () => {
+    expect(suitsLevel('easy', 30, top(1, 2, 3, 4, 90), stars)).toBe(true);
+    expect(suitsLevel('easy', 30, top(1, 2, 90), stars)).toBe(false);
+    expect(suitsLevel('easy', 8, top(1, 2, 3, 4), stars)).toBe(false);
+  });
+
+  it('hard wants few who fit, hardly any Stars', () => {
+    expect(suitsLevel('hard', 12, top(1, 90, 91), stars)).toBe(true);
+    expect(suitsLevel('hard', 12, top(1, 2, 90), stars)).toBe(false);
+    expect(suitsLevel('hard', 60, top(90), stars)).toBe(false);
+  });
+
+  it('normal takes any fair number', () => {
+    expect(suitsLevel('normal', 5, [], stars)).toBe(true);
+    expect(suitsLevel('normal', 151, [], stars)).toBe(false);
   });
 });

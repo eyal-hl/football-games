@@ -3,6 +3,7 @@
  * Pure: no React, no fetch. What a Cell shows is derived from these, so a guess made
  * before the Answers arrive still counts once they do.
  */
+import { Level } from '../../data/levels';
 import { Criterion, Player } from '../../api/types';
 
 /** `${row}-${col}`, or 'all' for a guess aimed at the whole board. */
@@ -46,6 +47,19 @@ export const newBoard = (pool: Criterion[], rowCount: number, colCount: number, 
   const cols = take(colCount, () => true);
   const rows = take(rowCount, (c) => !SINGLE_VALUED.includes(c.type));
   return { rows, cols, answers: null, guesses: [] };
+};
+
+/**
+ * Whether a board's answers suit a level. Easy: every slot has a Star who fits. Normal: every slot can be
+ * filled. Hard: every slot can be filled, but no more than a third of them by a Star.
+ */
+export const suitsLevel = (answers: number[][][], level: Level, stars: Set<number>): boolean => {
+  const slots = answers.flat();
+  if (slots.some((ids) => ids.length === 0)) return false;
+  const withStar = slots.filter((ids) => ids.some((id) => stars.has(id))).length;
+  if (level === 'easy') return withStar === slots.length;
+  if (level === 'hard') return withStar <= slots.length / 3;
+  return true;
 };
 
 export const withAnswers = (board: Board, answers: number[][][]): Board => ({ ...board, answers });
