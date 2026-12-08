@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = os.environ.get("FOOTBALL_DB", str(ROOT / "db.db"))
 # The built frontend (`npm run build`), served by the backend in production.
 FRONT_DIST = Path(os.environ.get("FOOTBALL_FRONT", ROOT / "Front" / "dist"))
+# Where the frontend lives in production (GitHub Pages). When set, this server redirects page visits there.
+SITE_URL = os.environ.get("FOOTBALL_SITE", "").rstrip("/")
 
 # # Open API parameters
 OPEN_API_TITLE: Final = "what"

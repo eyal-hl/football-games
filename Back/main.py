@@ -1,5 +1,5 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -8,6 +8,7 @@ from guard import ALLOWED_ORIGINS, Guard
 
 from const import (
     FRONT_DIST,
+    SITE_URL,
     OPEN_API_DESCRIPTION,
     OPEN_API_TITLE,
 )
@@ -48,8 +49,12 @@ app.include_router(specials.router)
 app.include_router(games.router)
 
 @app.get("/{full_path:path}", include_in_schema=False)
-async def frontend(full_path: str):
-    """The built frontend: a file from its root (favicon.svg), else index.html, for client-side routes."""
+async def frontend(full_path: str, request: Request):
+    """The built frontend: a file from its root (favicon.svg), else index.html, for client-side routes.
+    With SITE_URL set (production), pages move to the frontend's real home instead."""
+    if SITE_URL:
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"{SITE_URL}/{full_path}{query}", status_code=302)
     if not (FRONT_DIST / "index.html").is_file():
         raise HTTPException(404, "No built frontend. Run `npm run build` in Front/, or use the Vite dev server.")
     file = (FRONT_DIST / full_path).resolve()

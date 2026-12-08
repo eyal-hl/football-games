@@ -77,7 +77,7 @@ jobs:
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy football-explorer --image "$IMAGE" --region ${{ vars.GCP_REGION }} \
-            --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --quiet
+            --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --quiet             --set-env-vars FOOTBALL_SITE=https://eyal-hl.github.io/${{ github.event.repository.name }}
       - id: url
         run: |
           URL=$(gcloud run services describe football-explorer --region ${{ vars.GCP_REGION }} --format 'value(status.url)')
