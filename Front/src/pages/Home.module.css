@@ -133,3 +133,45 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Who fits? in miniature: two foil badges, a plus, and names ticking them. */
+.fits {
+  display: grid;
+  grid-template-columns: 4rem auto 4rem;
+  align-items: center;
+  gap: 8px 10px;
+  width: 11rem;
+}
+
+.fitsBadge {
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, #f6e3a1, var(--foil) 55%, #c99a1c);
+  border-radius: 8px;
+}
+
+.fitsPlus {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--foil);
+}
+
+.fitsNames {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+}
+
+.fitsNames span {
+  height: 9px;
+  border-radius: 5px;
+  background: var(--chalk);
+}
+
+.fitsNames span:nth-child(2) {
+  width: 75%;
+}
+
+.fitsNames span:nth-child(3) {
+  width: 55%;
+  background: var(--chalk-dim);
+}

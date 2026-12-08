@@ -1,6 +1,20 @@
 import { Link } from 'react-router-dom';
 import css from './Home.module.css';
 
+/** Two foil badges joined by a plus, and a few names under them: Who fits? in miniature. */
+const MiniFits = () => (
+  <div className={css.fits} aria-hidden="true">
+    <span className={css.fitsBadge} />
+    <span className={css.fitsPlus}>+</span>
+    <span className={css.fitsBadge} />
+    <span className={css.fitsNames}>
+      <span />
+      <span />
+      <span />
+    </span>
+  </div>
+);
+
 /** A 3 by 3 album page with one sticker in: the Grid in miniature. */
 const MiniAlbum = () => (
   <div className={css.album} aria-hidden="true">
@@ -87,7 +101,7 @@ const Home = () => (
     <section className={css.hero}>
       <h1 className={css.headline}>Who played where, and with whom?</h1>
       <p className={css.lede}>
-        Four games built on every squad, season by season, from Transfermarkt. Test what you know about who was in which
+        Five games built on every squad, season by season, from Transfermarkt. Test what you know about who was in which
         dressing room.
       </p>
     </section>
@@ -126,6 +140,14 @@ const Home = () => (
           <h2>Who am I?</h2>
           <p>A career, one club at a time, oldest first. Name the player before you run out of clubs.</p>
           <span className={css.cta}>Guess the player</span>
+        </div>
+      </Link>
+      <Link to="/who-fits" className={css.game}>
+        <MiniFits />
+        <div className={css.text}>
+          <h2>Who fits?</h2>
+          <p>Two or three boxes to tick: a club, a country, a trophy. Name everyone you can who ticks them all.</p>
+          <span className={css.cta}>Start naming</span>
         </div>
       </Link>
     </section>

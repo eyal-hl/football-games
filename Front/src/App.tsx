@@ -8,12 +8,14 @@ import ChainPage from './games/chain/ChainPage';
 import WhoAmIPage from './games/whoami/WhoAmIPage';
 import PlayersPage from './pages/PlayersPage';
 import CombosPage from './pages/CombosPage';
+import WhoFitsPage from './games/whofits/WhoFitsPage';
 
 const TITLES: Record<string, string> = {
   '/grid': 'Grid',
   '/connections': 'Connections',
   '/chain': 'Chain',
   '/who-am-i': 'Who am I?',
+  '/who-fits': 'Who fits?',
   '/players': 'Players',
   '/combos': 'Combos',
 };
@@ -39,6 +41,7 @@ const App = () => (
         <Route path="/connections" element={<ConnectionsPage />} />
         <Route path="/chain" element={<ChainPage />} />
         <Route path="/who-am-i" element={<WhoAmIPage />} />
+        <Route path="/who-fits" element={<WhoFitsPage />} />
         <Route path="/players" element={<PlayersPage />} />
         <Route path="/combos" element={<CombosPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,425 @@
+/* Who am I?: an album page of one career. Shown clubs are filled slots, hidden ones dashed. */
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 44rem;
+  padding: var(--space-6) clamp(var(--space-4), 4vw, var(--space-7)) var(--space-7);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.titleRow > h1 {
+  flex: 1 1 auto;
+}
+
+.title {
+  font-size: var(--step-5);
+}
+
+.lede {
+  max-width: 34rem;
+  color: var(--chalk-dim);
+}
+
+.pool {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The mystery sticker and what's known so far. */
+.mystery {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.unknown {
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  aspect-ratio: 4 / 5;
+  font-size: var(--step-5);
+  font-stretch: var(--condensed);
+  font-weight: 800;
+  color: var(--chalk-dim);
+  border: 2px dashed var(--chalk-dim);
+  border-radius: var(--slot-radius);
+}
+
+.verdict {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--step-1);
+}
+
+/* The career: one slot per club, oldest first. */
+.clubs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: club;
+}
+
+.club,
+.hidden {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--slot-radius);
+}
+
+.club {
+  color: var(--ink);
+  background: var(--chalk);
+}
+
+/* The club just turned over gets the foil edge. */
+.fresh {
+  box-shadow: inset 0 0 0 3px var(--foil);
+  animation: turn 320ms ease-out;
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh {
+    animation: none;
+  }
+}
+
+.hidden {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  font-weight: 650;
+  color: var(--chalk-dim);
+  border: 2px dashed var(--line);
+}
+
+.crest {
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+}
+
+.clubText {
+  display: grid;
+  min-width: 0;
+}
+
+.clubName {
+  font-size: var(--step-1);
+  font-stretch: var(--semi-condensed);
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.clubMeta {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.misses {
+  color: #ff8a7f;
+  font-weight: 600;
+}
+
+.controls {
+  display: grid;
+  gap: var(--space-5);
+  /* room for the search hint, which hangs under the field */
+  padding-bottom: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.secondary {
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-weight: 650;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--chalk-dim);
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--chalk);
+  background: rgb(255 255 255 / 0.06);
+}
+
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.primary {
+  height: var(--control-h);
+  padding: 0 var(--space-5);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--foil);
+  border: 0;
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: #f3cd57;
+}
+
+.textButton {
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  color: var(--chalk-dim);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.good {
+  color: var(--foil);
+  font-weight: 700;
+}
+
+.bad {
+  color: #ff8a7f;
+  font-weight: 650;
+}
+
+.plain {
+  font-weight: 650;
+}
+
+.muted {
+  font-size: var(--step-0);
+  color: var(--chalk-dim);
+}
+
+@media (max-width: 40rem) {
+  .title {
+    font-size: var(--step-4);
+  }
+
+  .mystery {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .unknown {
+    width: 5.5rem;
+  }
+}
+
+/* ---- Who fits? ---- */
+
+.criteria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criteria li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Each condition as a foil card, small enough for three in a row on a phone. */
+.criterion {
+  width: 7.5rem;
+  height: 8rem;
+  border: 2px solid var(--foil);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.05);
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--chalk);
+}
+
+@media (max-width: 40rem) {
+  .criteria {
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+
+  .criteria li {
+    gap: var(--space-1);
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .criterion {
+    width: 100%;
+    height: 7rem;
+  }
+
+  .plus {
+    font-size: var(--step-0);
+  }
+}
+
+.plus {
+  font-size: var(--step-2);
+  font-weight: 800;
+  color: var(--foil);
+}
+
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.big {
+  font-size: var(--step-4);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 62;
+  color: var(--chalk);
+  font-variant-numeric: tabular-nums;
+}
+
+.of {
+  font-size: var(--step-1);
+  color: var(--chalk-dim);
+}
+
+.lives {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.life,
+.lost {
+  width: 0.9rem;
+  height: 1.2rem;
+  border-radius: 2px;
+  background: var(--card);
+}
+
+.lost {
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+
+.noteBox {
+  min-height: 1.5rem;
+}
+
+.stickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result {
+  margin-top: var(--space-5);
+}
+
+.everyone {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0 var(--space-4);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 3rem;
+  padding: var(--space-1);
+  font: inherit;
+  text-align: left;
+  color: var(--chalk-dim);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.row img {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 4px;
+  background: var(--chalk);
+  filter: grayscale(0.7);
+  opacity: 0.8;
+}
+
+.row:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+.yours {
+  color: var(--chalk);
+  font-weight: 700;
+}
+
+.yours img {
+  filter: none;
+  opacity: 1;
+  outline: 2px solid var(--foil);
+}
+
+.tick {
+  margin-left: auto;
+  font-size: var(--step--1);
+  color: var(--foil);
+}
