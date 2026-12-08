@@ -27,6 +27,7 @@ import {
 import { POOLS } from '../../data/pools';
 import StatsLine from '../../components/StatsLine';
 import { useResult } from '../../components/useResult';
+import { track } from '../../components/track';
 import css from './ChainPage.module.css';
 
 const EASY_KEY = 'chainEasyMode';
@@ -191,6 +192,7 @@ const ChainPage = () => {
   const customReady = customFrom && customTo && customFrom.player_id !== customTo.player_id;
   const startCustom = () => {
     if (!customFrom || !customTo) return;
+    track(customAvoid.length ? 'chain/custom-pair-avoiding' : 'chain/custom-pair');
     start(customFrom, customTo, customAvoid);
     if (customBox.current) customBox.current.open = false;
   };
@@ -289,6 +291,7 @@ const ChainPage = () => {
   }, [answered]);
 
   const reveal = (c: Chain) => {
+    track('chain/show-shortest');
     setShortest({ state: 'loading' });
     loadShortest(c.start, c.end, avoidIds(c))
       .then((links) => setShortest(links ? { state: 'done', routes: [links], more: 'idle' } : { state: 'none' }))
@@ -298,6 +301,7 @@ const ChainPage = () => {
   /** Up to MORE_ROUTES more routes, each sharing no middle Player with any shown before it. */
   const more = async () => {
     if (!chain || shortest?.state !== 'done') return;
+    track('chain/more-routes');
     let { routes } = shortest;
     setShortest({ ...shortest, more: 'loading' });
     try {

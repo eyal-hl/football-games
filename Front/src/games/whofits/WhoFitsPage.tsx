@@ -13,6 +13,7 @@ import { shareLink } from '../../components/share';
 import { FEWEST, MOST, Round, draw, giveUp, guess, livesLeft, newRound, toRef, wasFound } from './whoFits';
 import StatsLine from '../../components/StatsLine';
 import { useResult } from '../../components/useResult';
+import { track } from '../../components/track';
 import css from './WhoFitsPage.module.css';
 
 const COUNT_KEY = 'whoFitsCount';
@@ -92,6 +93,7 @@ const WhoFitsPage = () => {
 
   /** Plays the conditions you chose, as long as somebody fits them all. */
   const playCustom = async () => {
+    track('whofits/custom-round');
     const mine = ++deal.current;
     setCustomNote('Checking…');
     try {

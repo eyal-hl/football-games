@@ -23,6 +23,7 @@ import {
 } from './gridBoard';
 import StatsLine from '../../components/StatsLine';
 import { useResult } from '../../components/useResult';
+import { track } from '../../components/track';
 import css from './GridPage.module.css';
 
 type Presets = Record<string, CriterionRef[]>;
@@ -121,6 +122,7 @@ const GridPage = () => {
 
   const giveUp = () => {
     if (!board?.answers) return;
+    track('grid/gave-up');
     const dealt = board;
     setRevealed({});
     setTarget('all');
