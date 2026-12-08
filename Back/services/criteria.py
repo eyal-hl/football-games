@@ -129,6 +129,42 @@ async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] 
                     which=[sorted(int(i) for i in str(r[2]).split(",")) for r in rows])
 
 
+class Held(BaseModel):
+    """A Criterion one Player satisfies, and the Seasons in which they did."""
+    criterion: Criterion
+    years: List[int]
+
+
+async def held_by(session: AsyncSession, player_id: int, kind: str) -> List[Held]:
+    """The titles (kind 'title') or managers (kind 'manager') one Player satisfies, by the same rule as
+    `matching`, with the Seasons of the Squads that earned them; most Seasons first."""
+    if kind not in ("title", "manager"):
+        raise InvalidCriterion(f"held_by covers titles and managers, not {kind!r}")
+    pt = PlayerTeamModel
+    rows = (await session.execute(
+        select(SpecialsModel.special_id, SpecialsModel.type, pt.year)
+        .join(SpecialTeamModel, SpecialTeamModel.special_id == SpecialsModel.special_id)
+        .join(pt, and_(pt.team_id == SpecialTeamModel.team_id, pt.year == SpecialTeamModel.year))
+        .where(pt.player_id == player_id)
+        .order_by(pt.year))).all()
+    years: Dict[str, List[int]] = {}
+    for code, special_type, year in rows:
+        if _SPECIAL_KIND.get(special_type) == kind and year not in years.setdefault(code, []):
+            years[code].append(year)
+    if not years:
+        return []
+    refs = [(kind, code) for code in years]
+    # Squads only suggest; each Criterion's own rule decides (it may not count every Squad member).
+    checks = [select(literal(i).label("i")).where(literal(player_id).in_(_satisfying(ref)))
+              for i, ref in enumerate(refs)]
+    met = set(await session.scalars(union_all(*checks)))
+    criteria = await _lookup(session, refs)
+    held = [Held(criterion=criteria[ref], years=years[ref[1]])
+            for i, ref in enumerate(refs) if i in met and ref in criteria]
+    held.sort(key=lambda h: (-len(h.years), h.criterion.name))
+    return held
+
+
 async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:
     """Players who satisfy both Criteria, best-known first."""
     return (await matching(session, [a, b])).players

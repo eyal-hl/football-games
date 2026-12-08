@@ -51,3 +51,8 @@ async def test_teammates_of_excludes_the_player_themself(session, player, expect
     from sqlalchemy import select
     rows = await session.scalars(select(teammates.teammates_of(player).c.player_id))
     assert set(rows.all()) == expected
+
+
+async def test_best_known_teammates_come_most_famous_first(session):
+    mates = await teammates.best_known_teammates(session, 2, 10)
+    assert {p.player_id for p in mates} == {1, 3}

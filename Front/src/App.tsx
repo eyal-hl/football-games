@@ -10,6 +10,7 @@ import PlayersPage from './pages/PlayersPage';
 import CombosPage from './pages/CombosPage';
 import WhoFitsPage from './games/whofits/WhoFitsPage';
 import StatsPage from './pages/StatsPage';
+import PlayerPage from './pages/PlayerPage';
 import Analytics from './components/Analytics';
 
 const TITLES: Record<string, string> = {
@@ -49,6 +50,7 @@ const App = () => (
         <Route path="/players" element={<PlayersPage />} />
         <Route path="/combos" element={<CombosPage />} />
         <Route path="/stats" element={<StatsPage />} />
+        <Route path="/player/:id" element={<PlayerPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

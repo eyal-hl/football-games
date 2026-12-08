@@ -7,6 +7,7 @@ import {
   MassConnection,
   Matching,
   Player,
+  Profile,
   SquadFilters,
   SquadSearch,
 } from './types';
@@ -126,6 +127,9 @@ export const fetchConnections = (playerId: string, others: string[]) =>
 
 /** One Player by id. */
 export const fetchPlayer = (playerId: number) => get<Player>(`/players/${playerId}`);
+
+/** Everything a Player's page shows except their career: titles, managers, best-known Teammates. */
+export const fetchProfile = (playerId: number) => get<Profile>(`/players/${playerId}/profile`);
 
 export const fetchHistory = (playerId: string | number) =>
   get<HistoryEntry[]>(`/player_teams/team_history/${playerId}`);

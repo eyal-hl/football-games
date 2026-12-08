@@ -19,3 +19,4 @@ class PlayersSlimSchema(BaseModel):
     name_unaccented: str
     birth_date: Optional[date]
     img_ref: str
+

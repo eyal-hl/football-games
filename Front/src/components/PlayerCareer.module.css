@@ -74,3 +74,8 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.profile {
+  font-weight: 600;
+  color: var(--turf);
+}

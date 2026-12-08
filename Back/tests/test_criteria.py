@@ -42,3 +42,11 @@ def test_parse_ref(ref, expected):
 def test_parse_ref_rejects_malformed(ref):
     with pytest.raises(criteria.InvalidCriterion):
         criteria.parse_ref(ref)
+
+
+async def test_a_player_holds_the_titles_and_managers_of_their_squads(session):
+    titles = await criteria.held_by(session, 1, "title")
+    assert [(h.criterion.code, h.years) for h in titles] == [("cup", [2010])]
+    managers = await criteria.held_by(session, 3, "manager")
+    assert [(h.criterion.code, h.years) for h in managers] == [("boss", [2012])]
+    assert await criteria.held_by(session, 5, "title") == []

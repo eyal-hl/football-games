@@ -91,3 +91,17 @@ export interface SquadSearch {
   total: number;
   results: SquadMatch[];
 }
+
+/** A title or manager one Player has, and the Seasons in which they did. */
+export interface Held {
+  criterion: Criterion;
+  years: number[];
+}
+
+/** One Player's page (GET /players/{id}/profile). Their career is fetchHistory. */
+export interface Profile {
+  player: Player & { nationality: string | null };
+  titles: Held[];
+  managers: Held[];
+  teammates: Player[];
+}

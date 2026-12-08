@@ -1,10 +1,13 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from backend.session import create_session
 from schemas.players import PlayerSchema, PlayersSlimSchema
+from models.players import PlayerModel
+from services import criteria, teammates
 from services.players import PlayerDataManager
 
 router = APIRouter(prefix="/players")
@@ -29,6 +32,28 @@ async def get_well_known(limit: int = Query(default=500, ge=1, le=5000), offset:
                          session: Session = Depends(create_session)) -> List[PlayersSlimSchema]:
     """The best-known Players, most famous first (by their stored fame)."""
     return await PlayerDataManager(session).well_known(limit, offset)
+
+
+class ProfileSchema(BaseModel):
+    """One Player's page: who they are, what they won, who managed them, and their best-known Teammates.
+    Their career, club by club, is GET /player_teams/team_history/{player_id}."""
+    player: PlayerSchema
+    titles: List[criteria.Held]
+    managers: List[criteria.Held]
+    teammates: List[PlayersSlimSchema]
+
+
+@router.get("/{player_id}/profile", response_model=ProfileSchema)
+async def get_profile(player_id: int, session: Session = Depends(create_session)) -> ProfileSchema:
+    player = await session.get(PlayerModel, player_id)
+    if player is None:
+        raise HTTPException(status_code=404, detail="No such player")
+    return ProfileSchema(
+        player=PlayerSchema(**player.to_dict()),
+        titles=await criteria.held_by(session, player_id, "title"),
+        managers=await criteria.held_by(session, player_id, "manager"),
+        teammates=[PlayersSlimSchema(**p.to_dict()) for p in await teammates.best_known_teammates(session, player_id, 24)],
+    )
 
 
 @router.get("/{player_id}", response_model=PlayersSlimSchema)

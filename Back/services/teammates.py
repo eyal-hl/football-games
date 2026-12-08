@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from models.player_team import PlayerTeamModel
+from models.players import PlayerModel
+from services.players import best_known_first
 from models.teams import TeamModel
 from schemas.teams import ConnectionSchema, MassConnectionSchema
 from utils import format_team_years
@@ -110,3 +112,11 @@ def _walk(parent: dict, player: int) -> List[int]:
         chain.append(player)
         player = parent[player]
     return chain
+
+
+async def best_known_teammates(session: AsyncSession, player_id: int, limit: int) -> List[PlayerModel]:
+    """`player_id`'s best-known Teammates, most famous first."""
+    mates = teammates_of(player_id)
+    stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(select(mates.c.player_id)))
+            .order_by(*best_known_first(), PlayerModel.player_id).limit(limit))
+    return list(await session.scalars(stmt))

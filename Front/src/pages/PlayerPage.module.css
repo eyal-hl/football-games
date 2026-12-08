@@ -1,0 +1,99 @@
+.page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-7);
+  color: var(--chalk);
+}
+
+.facts {
+  margin: 0 0 var(--space-4);
+  color: var(--chalk-dim);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* The career reads on paper, like the sheet it opens in elsewhere. */
+.card {
+  padding: var(--space-5);
+  color: var(--ink);
+  background: var(--chalk);
+  border-radius: var(--slot-radius);
+}
+
+.side {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.side .section {
+  margin-top: 0;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--step-2);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 62;
+}
+
+.muted {
+  margin: 0;
+  color: var(--chalk-dim);
+}
+
+.held {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.heldItem {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  text-align: center;
+}
+
+.count {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.count strong {
+  color: var(--foil);
+}
+
+.mates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mate {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: translate 120ms ease;
+}
+
+.mate:hover,
+.mate:focus-visible {
+  translate: 0 -3px;
+}
