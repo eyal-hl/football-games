@@ -202,31 +202,38 @@ const PlayersPage = () => {
                 ))}
               </select>
             </label>
-            <label className={`${css.field} ${css.narrow}`}>
+            <label className={css.field}>
               <span>Shirt number</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={1}
                 max={99}
+                placeholder="e.g. 10"
                 value={filters.number}
                 onChange={(e) => set({ number: e.target.value })}
               />
             </label>
-            <label className={`${css.field} ${css.narrow}`}>
+            <label className={css.field}>
               <span>Age that season</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={14}
                 max={50}
+                placeholder="e.g. 19"
                 value={filters.age}
                 onChange={(e) => set({ age: e.target.value })}
               />
             </label>
             <label className={css.field}>
               <span>Name has</span>
-              <input type="search" value={filters.name} onChange={(e) => set({ name: e.target.value })} />
+              <input
+                type="search"
+                placeholder="e.g. Silva"
+                value={filters.name}
+                onChange={(e) => set({ name: e.target.value })}
+              />
             </label>
           </div>
         )}

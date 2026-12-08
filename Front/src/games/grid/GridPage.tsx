@@ -171,7 +171,7 @@ const GridPage = () => {
         )}
         <label className={css.field}>
           <span>Criteria</span>
-          <select value={presetName} onChange={(e) => setPresetName(e.target.value)}>
+          <select className="turf-select" value={presetName} onChange={(e) => setPresetName(e.target.value)}>
             {Object.keys(presets).map((name) => (
               <option key={name} value={name}>
                 {name === 'default' ? 'Mixed' : name}
@@ -181,7 +181,7 @@ const GridPage = () => {
         </label>
         <label className={css.field}>
           <span>Size</span>
-          <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
+          <select className="turf-select" value={size} onChange={(e) => setSize(Number(e.target.value))}>
             {SIZES.map((s) => (
               <option key={s} value={s}>
                 {s} by {s}

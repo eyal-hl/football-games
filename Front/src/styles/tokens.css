@@ -33,6 +33,9 @@
   --space-7: 3rem;
 
   /* Slots are cut-out squares; stickers have rounded die-cut corners. */
+  /* Every field, select and outlined button in a row of controls is this tall, so they line up. */
+  --control-h: 3rem;
+
   --slot-radius: 6px;
   --sticker-radius: 10px;
   --sticker-shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 6px 14px -6px rgb(0 0 0 / 0.45);

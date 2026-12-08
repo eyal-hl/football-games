@@ -4,11 +4,9 @@
   min-width: 0;
 }
 
-/* A filter field is smaller than the game's guess box. */
+/* Filter fields match the other fields on the page. */
 .input {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--step-0);
+  padding: 0 var(--space-3);
 }
 
 .optionImage {
@@ -36,7 +34,7 @@
   grid-template-columns: 1.75rem minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.75rem;
+  height: var(--control-h);
   padding: 0 0 0 var(--space-2);
   color: var(--ink);
   background: var(--chalk);
@@ -64,7 +62,7 @@
 
 .clear {
   min-width: 2.75rem;
-  min-height: 2.75rem;
+  height: calc(var(--control-h) - 4px);
   font: inherit;
   font-size: var(--step-1);
   color: var(--ink-soft);

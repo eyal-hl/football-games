@@ -54,16 +54,6 @@
   accent-color: var(--foil);
 }
 
-.pool {
-  min-height: 2.25rem;
-  padding: 0 var(--space-2);
-  font: inherit;
-  color: var(--chalk);
-  background: var(--turf-deep);
-  border: 1px solid var(--line);
-  border-radius: var(--slot-radius);
-}
-
 .custom summary {
   display: flex;
   align-items: center;
@@ -240,7 +230,7 @@
 }
 
 .secondary {
-  min-height: 2.75rem;
+  min-height: var(--control-h);
   padding: var(--space-2) var(--space-4);
   font: inherit;
   font-weight: 650;
@@ -257,7 +247,7 @@
 }
 
 .primary {
-  min-height: 2.75rem;
+  min-height: var(--control-h);
   padding: var(--space-3) var(--space-5);
   font: inherit;
   font-weight: 700;

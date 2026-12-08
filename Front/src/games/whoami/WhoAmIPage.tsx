@@ -75,6 +75,7 @@ const WhoAmIPage = () => {
         <label className={css.pool}>
           Players from
           <select
+            className="turf-select"
             value={poolSize}
             onChange={(e) => {
               const size = Number(e.target.value);
@@ -129,23 +130,24 @@ const WhoAmIPage = () => {
           </div>
 
           <ol className={css.clubs}>
-            {round.clubs.map((c, i) =>
-              i < round.shown || !playing ? (
-                <li
-                  key={`${c.team_id}-${c.years}`}
-                  className={`${css.club} ${i === round.shown - 1 && playing ? css.fresh : ''}`}
-                >
-                  <img src={c.team_img} alt="" className={css.crest} />
-                  <span className={css.clubText}>
-                    <span className={css.clubName}>{c.team}</span>
-                    <span className={css.clubMeta}>{[c.years, c.league].filter(Boolean).join(' · ')}</span>
-                  </span>
-                </li>
-              ) : (
-                <li key={`${c.team_id}-${c.years}`} className={css.hidden} aria-label="A club still hidden">
-                  ?
-                </li>
-              )
+            {round.clubs.map(
+              (c, i) =>
+                (i < round.shown || !playing) && (
+                  <li
+                    key={`${c.team_id}-${c.years}`}
+                    className={`${css.club} ${i === round.shown - 1 && playing ? css.fresh : ''}`}
+                  >
+                    <img src={c.team_img} alt="" className={css.crest} />
+                    <span className={css.clubText}>
+                      <span className={css.clubName}>{c.team}</span>
+                      <span className={css.clubMeta}>{[c.years, c.league].filter(Boolean).join(' · ')}</span>
+                    </span>
+                  </li>
+                )
+            )}
+            {/* The clubs still to come, as one slot, so the guess stays in view. */}
+            {playing && round.shown < round.clubs.length && (
+              <li className={css.hidden}>{plural(round.clubs.length - round.shown, 'more club')} to come</li>
             )}
           </ol>
 

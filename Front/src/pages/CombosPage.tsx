@@ -132,7 +132,7 @@ const CombosPage = () => {
         <h1 className={css.title}>Combos</h1>
         <p className={css.lede}>
           Stack up anything a career can hold: clubs, leagues, titles, managers, teammates, a country. See every player
-          who ticks all of them, at any point in their career.
+          who ticks them, at any point in their career. Lock the musts and ask for at least a few of the rest.
         </p>
       </header>
 

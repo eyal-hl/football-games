@@ -259,7 +259,7 @@ const ChainPage = () => {
           <label className={css.easy}>
             Pairs from
             <select
-              className={css.pool}
+              className="turf-select"
               value={poolSize}
               onChange={(e) => {
                 const size = Number(e.target.value);

@@ -36,6 +36,10 @@ width. Sentence case everywhere; no all-caps labels.
 controls in one row above the board, and the board scrolls sideways on narrow screens instead of
 shrinking below readable.
 
+**Controls:** every field, select and outlined button in a row is `--control-h` (3rem) tall with
+1rem text, so a row of them lines up. Game settings (size, criteria, pool) use the global
+`turf-select`, dark on Turf; look-up forms use chalk fields.
+
 **Chain:** one vertical strand. Stickers are joined by handshakes: a short wire in the shared
 club's colour (the same club colours as the Connections graph), labelled with the club and Seasons.
 The gap still to close is a dashed wire, and the search sits in it, right above the target.
