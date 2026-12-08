@@ -114,5 +114,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: Front/dist
+      - run: sleep 20 # GitHub sometimes can't see a just-uploaded artifact yet
       - id: publish
         uses: actions/deploy-pages@v4
