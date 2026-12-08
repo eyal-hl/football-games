@@ -107,6 +107,7 @@ jobs:
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
           VITE_API_BASE: ${{ needs.deploy.outputs.url }}
+          VITE_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }} # page views, once the repo variable is set
         run: |
           npm ci && npm run build
           cp dist/index.html dist/404.html # client-side routes: Pages serves 404.html for unknown paths

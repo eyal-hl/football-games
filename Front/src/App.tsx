@@ -10,6 +10,7 @@ import PlayersPage from './pages/PlayersPage';
 import CombosPage from './pages/CombosPage';
 import WhoFitsPage from './games/whofits/WhoFitsPage';
 import StatsPage from './pages/StatsPage';
+import Analytics from './components/Analytics';
 
 const TITLES: Record<string, string> = {
   '/grid': 'Grid',
@@ -35,6 +36,7 @@ const PageTitle = () => {
 const App = () => (
   <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
     <PageTitle />
+    <Analytics />
     <TopBar />
     <main id="main">
       <Routes>

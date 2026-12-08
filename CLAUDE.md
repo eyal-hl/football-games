@@ -56,6 +56,8 @@ The full API docs are at `http://localhost/docs` while the backend is running.
 ## Gotchas
 
 - **The frontend lives on GitHub Pages** (`eyal-hl.github.io/football-games`, the `pages` job in `deploy.yml`, built with `VITE_BASE` and `VITE_API_BASE`) and calls the Cloud Run API. `Back/guard.py` refuses other websites' browsers and rate-limits each IP (Cloud Run runs one instance, so the in-memory buckets see everything); add new frontend origins to `ALLOWED_ORIGINS`.
+- **Shared links go through `/s/<route>?<query>` on the API** (`services/previews.py`): a page with preview tags for chat apps that forwards to the site, because GitHub Pages serves one static page. Share buttons use `components/share.ts`.
+- **Your stats** live only in the browser (`src/data/stats.ts`, recorded by `useResult` when a game ends). Page views go to GoatCounter only once the `GOATCOUNTER_CODE` repo variable is set.
 - **Cloud Run redirects page visits to GitHub Pages** (`FOOTBALL_SITE`, set by `deploy.yml`); without it, it serves the frontend itself. The backend serves `Front/dist` (built by `npm run build`, or by the Dockerfile) and answers every unknown path with `index.html`, for client-side routes. In development, use the Vite server instead.
 - Data and code deploy separately. A deploy takes the code at the commit and the **latest data Release**, so committing never ships data. Publish a Release first.
 - Use the `CONTEXT.md` terms in code and prose. In the UI, words follow how fans talk ("slot", "players who fit"); see `Front/DESIGN.md`.
