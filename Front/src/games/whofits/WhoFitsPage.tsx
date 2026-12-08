@@ -4,6 +4,7 @@ import { fetchCriteria, fetchMatching } from '../../api/client';
 import { Criterion, CriterionRef, Player } from '../../api/types';
 import defaultPresets from '../../data/defaultPresets.json';
 import CriterionBadge from '../../components/CriterionBadge';
+import CriterionPicker from '../../components/CriterionPicker';
 import PlayerSearch from '../../components/PlayerSearch';
 import PlayerCareer from '../../components/PlayerCareer';
 import Sheet from '../../components/Sheet';
@@ -14,6 +15,9 @@ import css from './WhoFitsPage.module.css';
 
 const COUNT_KEY = 'whoFitsCount';
 const POOL: CriterionRef[] = (defaultPresets as Record<string, CriterionRef[]>).default;
+
+/** At most this many conditions in a round you make yourself. */
+const MOST_CONDITIONS = 4;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const fromText = (text: string): CriterionRef | null => {
@@ -33,6 +37,9 @@ const WhoFitsPage = () => {
   const [fresh, setFresh] = useState<number | null>(null);
   const [career, setCareer] = useState<Player | null>(null);
   const [copied, setCopied] = useState(false);
+  const [custom, setCustom] = useState<Criterion[]>([]);
+  const [customNote, setCustomNote] = useState<string | null>(null);
+  const customBox = useRef<HTMLDetailsElement>(null);
   const pool = useRef<Criterion[] | null>(null);
   const deal = useRef(0);
 
@@ -68,6 +75,39 @@ const WhoFitsPage = () => {
       if (mine === deal.current) setError(true);
     } catch {
       if (mine === deal.current) setError(true);
+    }
+  };
+
+  const addCustom = (c: Criterion) => {
+    setCustomNote(null);
+    if (custom.some((x) => toRef(x) === toRef(c)) || custom.length >= MOST_CONDITIONS) return;
+    setCustom([...custom, c]);
+  };
+  const addTeammate = async (p: Player) => {
+    const [c] = await fetchCriteria([{ type: 'player', code: String(p.player_id) }]);
+    if (c) addCustom(c);
+  };
+
+  /** Plays the conditions you chose, as long as somebody fits them all. */
+  const playCustom = async () => {
+    const mine = ++deal.current;
+    setCustomNote('Checking…');
+    try {
+      const { total } = await fetchMatching(custom, undefined, undefined, [], 1);
+      if (mine !== deal.current) return;
+      if (total === 0) {
+        setCustomNote('Nobody fits all of those. Take one away.');
+        return;
+      }
+      setNote(null);
+      setCopied(false);
+      if (await play(custom, mine)) {
+        setCustom([]);
+        setCustomNote(null);
+        if (customBox.current) customBox.current.open = false;
+      }
+    } catch {
+      setCustomNote("Couldn't check those. Is the backend running?");
     }
   };
 
@@ -134,6 +174,45 @@ const WhoFitsPage = () => {
             <option value={3}>3, harder</option>
           </select>
         </label>
+        <details className={css.custom} ref={customBox}>
+          <summary>Make your own</summary>
+          {custom.length > 0 && (
+            <ul className={css.chosen} aria-label="Your conditions">
+              {custom.map((c) => (
+                <li key={toRef(c)}>
+                  {c.image && <img src={c.image} alt="" />}
+                  {c.name}
+                  <button
+                    type="button"
+                    onClick={() => setCustom(custom.filter((x) => toRef(x) !== toRef(c)))}
+                    aria-label={`Remove ${c.name}`}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {custom.length < MOST_CONDITIONS && (
+            <div className={css.customBody}>
+              <CriterionPicker
+                label={custom.length ? 'And another' : 'A club, league, title, manager, country…'}
+                placeholder="e.g. Chelsea, Zidane, #10, 1980s"
+                kinds={['team', 'league', 'title', 'manager', 'nationality', 'position', 'number', 'decade']}
+                onPick={addCustom}
+              />
+              <PlayerSearch label="Or someone they played with" placeholder="e.g. Pirlo" onPick={addTeammate} />
+            </div>
+          )}
+          <div className={css.customActions}>
+            <button type="button" className={css.primary} onClick={playCustom} disabled={custom.length < 1}>
+              {custom.length
+                ? `Play ${custom.length === 1 ? 'this one' : `these ${custom.length}`}`
+                : 'Pick a condition or two'}
+            </button>
+            {customNote && <span className={css.muted}>{customNote}</span>}
+          </div>
+        </details>
       </header>
 
       {error && <p className={css.bad}>Couldn't find conditions to play. Is the backend running?</p>}
