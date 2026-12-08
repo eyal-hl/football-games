@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+from guard import ALLOWED_ORIGINS, Guard
+
 from const import (
     FRONT_DIST,
     OPEN_API_DESCRIPTION,
@@ -28,11 +30,12 @@ app = FastAPI(
 if (FRONT_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=FRONT_DIST / "assets"), name="assets")
 
+# Order matters: the last added runs first, so CORS answers preflights before the Guard counts them.
+app.add_middleware(Guard)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['*'],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET"],
     allow_headers=["*"],
 )
 

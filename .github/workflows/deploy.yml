@@ -47,6 +47,8 @@ jobs:
     permissions:
       contents: read
       id-token: write # keyless sign-in to Google Cloud
+    outputs:
+      url: ${{ steps.url.outputs.url }}
     env:
       IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/football/explorer:${{ github.sha }}
     steps:
@@ -76,4 +78,40 @@ jobs:
         run: |
           gcloud run deploy football-explorer --image "$IMAGE" --region ${{ vars.GCP_REGION }} \
             --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --quiet
-          echo "Live at $(gcloud run services describe football-explorer --region ${{ vars.GCP_REGION }} --format 'value(status.url)')" >> "$GITHUB_STEP_SUMMARY"
+      - id: url
+        run: |
+          URL=$(gcloud run services describe football-explorer --region ${{ vars.GCP_REGION }} --format 'value(status.url)')
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "API live at $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  # The frontend on GitHub Pages (eyal-hl.github.io/football-games), calling the Cloud Run API. Runs after the
+  # API is deployed, so the pages never call an API older than themselves.
+  pages:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Front/package-lock.json
+      - name: Build for Pages
+        working-directory: Front
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_API_BASE: ${{ needs.deploy.outputs.url }}
+        run: |
+          npm ci && npm run build
+          cp dist/index.html dist/404.html # client-side routes: Pages serves 404.html for unknown paths
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: Front/dist
+      - id: publish
+        uses: actions/deploy-pages@v4

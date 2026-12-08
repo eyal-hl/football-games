@@ -12,7 +12,10 @@ import {
 } from './types';
 
 /** The backend in development; the same origin in production, where the backend serves this app. */
-export const API_BASE = import.meta.env.MODE === 'development' ? 'http://localhost:80' : '';
+// Dev calls the local backend; the GitHub Pages build calls Cloud Run (VITE_API_BASE); the Cloud Run site
+// calls its own origin.
+export const API_BASE =
+  import.meta.env.VITE_API_BASE ?? (import.meta.env.MODE === 'development' ? 'http://localhost:80' : '');
 
 const query = (params: Record<string, string | string[]>): string => {
   const search = new URLSearchParams();

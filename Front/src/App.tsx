@@ -29,7 +29,7 @@ const PageTitle = () => {
 };
 
 const App = () => (
-  <BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
     <PageTitle />
     <TopBar />
     <main id="main">
