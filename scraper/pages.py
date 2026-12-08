@@ -298,6 +298,6 @@ def national_team(html: str) -> Optional[NationalTeam]:
             team = (slug(link["href"]), link.get_text(strip=True))
         elif label.lower().startswith("caps/goals"):
             caps = _int(label.split(":", 1)[1].split("/")[0].strip())
-    if team is None or not caps or re.search(r"U\d{2}|olymp", team[1], re.I):
+    if team is None or not caps or re.search(r"\bU\d{2}\b|olymp", team[1], re.I):
         return None
     return NationalTeam(team[0], team[1], caps)
