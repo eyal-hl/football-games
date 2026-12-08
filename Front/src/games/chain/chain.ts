@@ -124,11 +124,14 @@ const ids = (text: string | null) =>
     .map(Number)
     .filter((n) => Number.isInteger(n) && n > 0);
 
-/** The query string for a link to this chain: the pair and what to avoid, plus the route once solved. */
-export const shareQuery = (chain: Chain): string => {
+/**
+ * The query string for a link to this chain: the pair and what to avoid, plus the route once solved,
+ * unless `withRoute` is false (the pair alone, as a challenge).
+ */
+export const shareQuery = (chain: Chain, withRoute = true): string => {
   const params = new URLSearchParams({ from: String(chain.start.player_id), to: String(chain.end.player_id) });
   if (chain.avoid.length) params.set('avoid', chain.avoid.map((p) => p.player_id).join(','));
-  if (isSolved(chain))
+  if (withRoute && isSolved(chain))
     params.set(
       'route',
       chain.links

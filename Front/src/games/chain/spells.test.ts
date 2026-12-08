@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { spells } from './spells';
 
 const h = (team_id: string, years: string) => ({
-  player_id: '1', team_id, team: team_id, team_img: '', years, league_id: null, league: null, league_img: null,
+  player_id: '1',
+  team_id,
+  team: team_id,
+  team_img: '',
+  years,
+  league_id: null,
+  league: null,
+  league_img: null,
 });
 
 describe('spells', () => {

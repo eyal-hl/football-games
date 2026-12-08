@@ -134,6 +134,7 @@ describe('sharing', () => {
     const params = new URLSearchParams(shareQuery(chain));
     expect(readShare(params)).toEqual({ from: 1, to: 9, avoid: [], route: [3, 7] });
     expect(isSharedSolution(params)).toBe(true);
+    expect(shareQuery(chain, false)).toBe('from=1&to=9');
   });
   it('ignores links without a real pair', () => {
     expect(readShare(new URLSearchParams('from=1&to=1'))).toBeNull();

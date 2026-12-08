@@ -237,10 +237,13 @@ const ChainPage = () => {
   };
 
   /** A link to this pair, or to your solved chain: the phone's share sheet, else the clipboard. */
-  const share = async () => {
+  const share = async (withRoute: boolean) => {
     if (!chain) return;
-    const done = await shareLink(`Chain: ${chain.start.name} to ${chain.end.name}`, `chain?${shareQuery(chain)}`);
-    if (done === 'copied') setShareNote('Link copied');
+    const done = await shareLink(
+      `Chain: ${chain.start.name} to ${chain.end.name}`,
+      `chain?${shareQuery(chain, withRoute)}`
+    );
+    if (done === 'copied') setShareNote(withRoute ? 'Link to your chain copied' : 'Link to this pair copied');
   };
 
   /** A random pair of well-known players who weren't teammates themselves. */
@@ -367,8 +370,13 @@ const ChainPage = () => {
         <div className={css.titleRow}>
           <h1 className={css.title}>Chain</h1>
           {chain && (
-            <button type="button" className={css.secondary} onClick={share}>
-              {solved && !sharedSolution ? 'Share your chain' : 'Share this pair'}
+            <button type="button" className={css.secondary} onClick={() => share(false)}>
+              Share this pair
+            </button>
+          )}
+          {chain && solved && !sharedSolution && (
+            <button type="button" className={css.secondary} onClick={() => share(true)}>
+              Share your chain
             </button>
           )}
           <button type="button" className={css.secondary} onClick={() => randomPair()} disabled={busy}>
