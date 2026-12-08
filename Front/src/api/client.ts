@@ -10,6 +10,7 @@ import {
   SquadFilters,
   SquadSearch,
 } from './types';
+import { track } from '../components/track';
 
 /** The backend in development; the same origin in production, where the backend serves this app. */
 // Dev calls the local backend; the GitHub Pages build calls Cloud Run (VITE_API_BASE); the Cloud Run site
@@ -27,8 +28,19 @@ const query = (params: Record<string, string | string[]>): string => {
 
 const get = async <T>(path: string, params: Record<string, string | string[]> = {}, signal?: AbortSignal) => {
   const qs = query(params);
-  const response = await fetch(`${API_BASE}${path}${qs ? `?${qs}` : ''}`, { signal });
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  // Failures are counted (as 'error/api/<status>/<path>', ids blanked) so we notice breakage; a cancelled call isn't one.
+  const failed = (status: string) => track(`error/api/${status}${path.replace(/\/\d+/g, '/:id')}`);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}${qs ? `?${qs}` : ''}`, { signal });
+  } catch (e) {
+    if (!signal?.aborted) failed('network');
+    throw e;
+  }
+  if (!response.ok) {
+    failed(String(response.status));
+    throw new Error(`${path} answered ${response.status}`);
+  }
   return (await response.json()) as T;
 };
 
