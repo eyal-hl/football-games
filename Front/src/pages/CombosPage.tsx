@@ -81,12 +81,13 @@ const CombosPage = () => {
       }
     );
   };
-  const setRefs = (next: string[], n = need) => write(next, locked, n);
+  // Any change to the conditions goes back to needing all of them; only the select asks for fewer.
+  const setRefs = (next: string[], n = Infinity) => write(next, locked, n);
   const toggleLock = (ref: string) => {
     const next = new Set(locked);
     if (next.has(ref)) next.delete(ref);
     else next.add(ref);
-    write(refs.map(fromRef), next, need);
+    write(refs.map(fromRef), next, Infinity);
   };
   const add = (ref: string) => !key.split('|').includes(ref) && setRefs([...refs.map(fromRef), ref]);
   const remove = (ref: string) => setRefs(refs.map(fromRef).filter((r) => r !== ref));
