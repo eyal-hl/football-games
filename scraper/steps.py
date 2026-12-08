@@ -158,6 +158,30 @@ def market_values(fetch: Fetch, store: Store, hours: Optional[float] = None):
     _scrape_values(fetch, store, store.value_candidates(), "value", hours)
 
 
+def honours(fetch: Fetch, store: Store, hours: Optional[float] = None):
+    """Every candidate Player's titles and awards (store.honour_candidates), best-known first, once each.
+    Logged as `honours:<player_id>` (how many), so it resumes; with `hours`, stops after that long."""
+    store.link_special_honours()
+    deadline = time.monotonic() + hours * 3600 if hours else None
+    todo = [(pid, ref) for pid, ref in store.honour_candidates() if store.logged(f"honours:{pid}") is None]
+    print(f"{len(todo)} Players' achievements to fetch")
+    for i, (pid, ref) in enumerate(todo, 1):
+        if deadline and time.monotonic() > deadline:
+            print(f"Time is up after {i - 1}; the rest next run")
+            break
+        html = fetch(pages.achievements_path(ref))
+        if html is None:
+            continue  # not logged: retried next run
+        found = pages.achievements(html)
+        store.set_honours(pid, found)
+        store.log(f"honours:{pid}", len(found))
+        store.commit()
+        if i % 500 == 0:
+            store.update_fame()
+            print(f"{i}/{len(todo)}")
+    store.update_fame()
+
+
 def refresh_values(fetch: Fetch, store: Store, today: Optional[date] = None):
     """Peak values again for the best-known active Players, once a month: their values still rise."""
     month = (today or date.today()).strftime("%Y-%m")

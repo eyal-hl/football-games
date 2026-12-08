@@ -91,3 +91,19 @@ def test_peak_market_value():
     assert pages.peak_market_value(text) == 180_000_000
     assert pages.peak_market_value('{"list": []}') is None
     assert pages.peak_market_value("<html>not json</html>") is None
+
+
+def test_achievements_reads_every_honour_with_season_and_club():
+    honours = pages.achievements(page("achievements_8024"))
+    assert pages.Honour("erfolge/101", "World Cup winner", 1986, "argentinien") in honours
+    assert pages.Honour("erfolge/297", "Argentinian champion", 1980, "club_atletico_boca_juniors") in honours
+    assert [h.year for h in honours if h.honour == "erfolge/13"] == [1989, 1986]
+    assert pages.Honour("titel/5", "Top goal scorer", 1987, "") in honours
+    assert pages.achievements_path("/diego-maradona/profil/spieler/8024") == "/diego-maradona/erfolge/spieler/8024"
+
+
+def test_achievements_has_no_champions_league_for_zlatan():
+    honours = pages.achievements(page("achievements_3455"))
+    assert not [h for h in honours if h.honour == "erfolge/4"]
+    assert ("erfolge/4", 2014, "fc_barcelona") in [(h.honour, h.year, h.team_id)
+                                                    for h in pages.achievements(page("achievements_28003"))]

@@ -7,7 +7,7 @@ from typing import Iterable, List, Optional, Tuple
 
 from unidecode import unidecode
 
-from pages import Membership, Player, Team
+from pages import Honour, Membership, Player, Team
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS leagues (
@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS players (
     nationality TEXT,
     ref TEXT,
     fame INTEGER DEFAULT 0,  -- how well known, for ranking; set by Store.update_fame()
-    peak_value INTEGER       -- highest Transfermarkt market value in euros; NULL if never scraped or none
+    peak_value INTEGER,      -- highest Transfermarkt market value in euros; NULL if never scraped or none
+    honours_known INTEGER DEFAULT 0  -- 1 once their achievements page is in playerHonour (even if empty)
 );
 CREATE TABLE IF NOT EXISTS playerTeam (
     player_id INTEGER,
@@ -68,6 +69,22 @@ CREATE TABLE IF NOT EXISTS specialTeam (
     FOREIGN KEY (special_id) REFERENCES specials(special_id),
     FOREIGN KEY (team_id) REFERENCES teams(team_id)
 );
+CREATE TABLE IF NOT EXISTS playerHonour (  -- titles and awards from each Player's achievements page
+    player_id INTEGER,
+    honour TEXT,             -- Transfermarkt's trophy id, e.g. 'erfolge/13' (Serie A), 'titel/676' (Ballon d'Or)
+    name TEXT,
+    year INTEGER,            -- the Season it was won
+    team_id TEXT,            -- the club it was won with, '' for none
+    PRIMARY KEY (player_id, honour, year, team_id),
+    FOREIGN KEY (player_id) REFERENCES players(player_id)
+);
+CREATE INDEX IF NOT EXISTS playerHonour_honour ON playerHonour (honour);
+CREATE TABLE IF NOT EXISTS specialHonour (  -- which honours a title Special is, e.g. Serie A winner is 'erfolge/13'
+    special_id TEXT,
+    honour TEXT,
+    PRIMARY KEY (special_id, honour),
+    FOREIGN KEY (special_id) REFERENCES specials(special_id)
+);
 CREATE TABLE IF NOT EXISTS scrapeLog (   -- pages already scraped, so every step can resume
     page TEXT PRIMARY KEY,
     result INTEGER
@@ -78,20 +95,54 @@ CREATE TABLE IF NOT EXISTS scrapeLog (   -- pages already scraped, so every step
 # The big five Leagues: a first-team Season there counts three times.
 BIG_LEAGUES = ("premier_league_GB1", "primera_division_ES1", "serie_a_IT1", "bundesliga_L1", "ligue_1_FR1")
 
-# Fame, for ranking Players: mainly the peak Transfermarkt market value, in thousands of euros (Messi's
-# EUR 180m peak is 180000). Market values only exist from about 2004, so for older careers (and Players
-# not scraped yet) a career score stands in: Seasons in a first-team shirt (numbers 1-23, so regulars beat
-# long-serving reserves), 3000 each in the big five Leagues and 1000 elsewhere, plus every Season as a
-# tie-break. It counts half, so a long solid career (Milner: ~69000 -> 34500) stays below real stars.
+# Points for the honours that make a name, so legends from before market values rank with today's stars.
+# Keyed by Transfermarkt's trophy id; anything else a Player won counts HONOUR_DEFAULT_POINTS.
+HONOUR_POINTS = {
+    "titel/676": 40000,   # Ballon d'Or
+    "titel/195": 30000,   # The Best FIFA Men's Player
+    "titel/152": 15000,   # UEFA Best Player in Europe
+    "titel/207": 6000,    # European Golden Boot
+    "erfolge/101": 30000,  # World Cup
+    "erfolge/4": 8000,    # Champions League
+    "erfolge/106": 6000,  # Copa America
+    "erfolge/10": 4000, "erfolge/11": 4000, "erfolge/12": 4000, "erfolge/13": 4000, "erfolge/14": 4000,  # big five Leagues
+}
+# Honours Transfermarkt shows with a shared image, matched by name instead.
+HONOUR_POINTS_BY_NAME = {
+    "FIFA World Player of the Year": 30000,
+    "European champion": 15000,
+    "South American Footballer of the Year": 15000,
+    "African Footballer of the Year": 10000,
+}
+HONOUR_DEFAULT_POINTS = 300
+
+_honour_case = ("CASE " + " ".join(f"WHEN h.honour = '{k}' THEN {v}" for k, v in HONOUR_POINTS.items())
+                + " " + " ".join(f"WHEN h.name = '{k}' THEN {v}" for k, v in HONOUR_POINTS_BY_NAME.items())
+                + f" ELSE {HONOUR_DEFAULT_POINTS} END")
+
+# Fame, for ranking Players: the larger of the peak Transfermarkt market value, in thousands of euros (Messi's
+# EUR 180m peak is 180000), and a career score. Market values only exist from about 2004, so the career
+# score is what ranks older Players: half of their Seasons (3000 each in the big five Leagues, 1000
+# elsewhere, in a first-team shirt 1-23, or any Season before shirt numbers were recorded), plus points for
+# their honours (HONOUR_POINTS). Seasons alone keep a long solid career (Milner: ~34500) below real stars;
+# honours lift the greats (Maradona's World Cup, Maldini's Champions Leagues).
 FAME_SQL = f"""
 UPDATE players SET fame = MAX(COALESCE(peak_value, 0) / 1000, COALESCE((
-    SELECT SUM(CASE WHEN pt.player_number BETWEEN 1 AND 23
+    SELECT SUM(CASE WHEN pt.player_number BETWEEN 1 AND 23 OR (pt.player_number IS NULL AND pt.year < 2004)
                     THEN CASE WHEN ts.league_id IN {BIG_LEAGUES} THEN 3000 ELSE 1000 END
                     ELSE 0 END) + COUNT(*)
     FROM playerTeam pt
     LEFT JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
-    WHERE pt.player_id = players.player_id), 0) / 2)
+    WHERE pt.player_id = players.player_id), 0) / 2 + COALESCE((
+    SELECT SUM({_honour_case}) FROM playerHonour h WHERE h.player_id = players.player_id), 0))
 """
+
+# Title Specials that aren't Leagues (whose honour id comes from their trophy image): the Transfermarkt
+# trophy ids each one covers. The UEFA Cup and the Europa League are one competition.
+CUP_HONOURS = {
+    "uefa_champions_league_winner": ("erfolge/4",),
+    "europa_league_winner": ("erfolge/7", "erfolge/264"),
+}
 
 # Market values start in about 2004; Players in a first-team shirt in a scraped League since then can have one.
 FIRST_VALUED_SEASON = 2003
@@ -103,7 +154,8 @@ class Store:
         self.only_league = only_league  # scrape just this League (a newly added one)
         conn.executescript(SCHEMA)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(players)")}
-        for column, kind in (("fame", "INTEGER DEFAULT 0"), ("peak_value", "INTEGER")):
+        for column, kind in (("fame", "INTEGER DEFAULT 0"), ("peak_value", "INTEGER"),
+                             ("honours_known", "INTEGER DEFAULT 0")):
             if column not in columns:  # databases made before the column existed
                 conn.execute(f"ALTER TABLE players ADD COLUMN {column} {kind}")
         conn.execute("CREATE INDEX IF NOT EXISTS players_fame ON players (fame)")
@@ -122,6 +174,36 @@ class Store:
 
     def set_peak_value(self, player_id: int, value: Optional[int]):
         self.conn.execute("UPDATE players SET peak_value = ? WHERE player_id = ?", (value, player_id))
+
+    def set_honours(self, player_id: int, honours: Iterable[Honour]):
+        """Replace a Player's titles and awards with those on their achievements page."""
+        self.conn.execute("DELETE FROM playerHonour WHERE player_id = ?", (player_id,))
+        self.conn.executemany(
+            "INSERT OR IGNORE INTO playerHonour (player_id, honour, name, year, team_id) VALUES (?, ?, ?, ?, ?)",
+            [(player_id, *h) for h in honours])
+        self.conn.execute("UPDATE players SET honours_known = 1 WHERE player_id = ?", (player_id,))
+
+    def honour_candidates(self, best_known: int = 3000) -> List[Tuple[int, str]]:
+        """(player_id, ref) for Players whose honours matter, best-known first: everyone in a Squad that won
+        a title (to tell who really won it) and the `best_known` most famous (whose awards set their fame)."""
+        return self.conn.execute("""
+            SELECT p.player_id, p.ref FROM players p WHERE p.ref IS NOT NULL AND (p.player_id IN (
+                SELECT pt.player_id FROM playerTeam pt
+                JOIN specialTeam st ON st.team_id = pt.team_id AND st.year = pt.year
+                JOIN specials s ON s.special_id = st.special_id AND s.type IN ('league_winner', 'cup_winner'))
+              OR p.player_id IN (SELECT player_id FROM players ORDER BY fame DESC LIMIT ?))
+            ORDER BY p.fame DESC, p.player_id""", (best_known,)).fetchall()
+
+    def link_special_honours(self):
+        """Fill specialHonour: a League winner is the trophy in its image (.../erfolge/verybigquad/13.png),
+        the cups come from CUP_HONOURS."""
+        rows = []
+        for special_id, img_ref, type_ in self.conn.execute("SELECT special_id, img_ref, type FROM specials"):
+            if type_ == "league_winner" and img_ref and "/erfolge/" in img_ref:
+                rows.append((special_id, "erfolge/" + img_ref.split("?")[0].rsplit("/", 1)[1].rsplit(".", 1)[0]))
+            rows += [(special_id, h) for h in CUP_HONOURS.get(special_id, ())]
+        self.conn.executemany("INSERT OR IGNORE INTO specialHonour (special_id, honour) VALUES (?, ?)", rows)
+        self.conn.commit()
 
     def value_candidates(self, since: int = FIRST_VALUED_SEASON) -> List[int]:
         """Players who wore a first-team shirt in a scraped League since `since`, best-known first."""

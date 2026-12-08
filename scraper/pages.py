@@ -44,6 +44,15 @@ class Spell(NamedTuple):
     end: Optional[int]
 
 
+class Honour(NamedTuple):
+    """One title or award on a Player's achievements page, e.g. ('erfolge/13', 'Italian champion', 1989, 'ssc_neapel').
+    `honour` is Transfermarkt's id for the trophy (its image), stable across languages and pages."""
+    honour: str
+    name: str
+    year: Optional[int]
+    team_id: str  # '' when the page names no club (most individual awards)
+
+
 # ---------- where pages are ----------
 
 def _split_league(league_id: str) -> Tuple[str, str]:
@@ -82,6 +91,11 @@ def peak_market_value(text: str) -> Optional[int]:
         return None
     values = [p.get("y") for p in points if isinstance(p, dict) and isinstance(p.get("y"), (int, float))]
     return int(max(values)) if values else None
+
+
+def achievements_path(player_ref: str) -> str:
+    """A Player's titles and awards, from their profile ref (/lionel-messi/profil/spieler/28003)."""
+    return player_ref.replace("/profil/", "/erfolge/", 1)
 
 
 def league_winners_path(league_id: str) -> str:
@@ -231,3 +245,34 @@ def league_title_image(html: str) -> Optional[str]:
     box = outer.find("div", class_="box") if outer else None
     img = box.find("img") if box else None
     return img["src"] if img else None
+
+
+def achievements(html: str) -> List[Honour]:
+    """Every title and award on an achievements page, one per season won (club honours carry the club)."""
+    soup = BeautifulSoup(html, "html.parser")
+    honours = []
+    for box in soup.find_all("div", class_="box"):
+        img = box.select_one(".erfolg_bild_box img")
+        if img is None:
+            continue
+        parts = img["src"].split("?")[0].split("/")  # .../erfolge/medium/13.png
+        name = img.get("title") or img.get("alt") or ""
+        number = parts[-1].rsplit(".", 1)[0]
+        honour = f"{parts[-3]}/{name if number == 'default' else number}"  # minor trophies share default.png
+        for row in box.select("table tr"):
+            season = row.find("td", class_="erfolg_table_saison")
+            if season is None:
+                continue
+            link = row.find("a", href=lambda h: h and "/saison_id/" in h)
+            team = link and "/verein/" in link["href"] and slug(link["href"]) or ""
+            year = season_of(link["href"]) if link else _season_text(season.text.strip())
+            honours.append(Honour(honour, name, year, team))
+    return honours
+
+
+def _season_text(text: str) -> Optional[int]:
+    """'89/90' -> 1989, '2022' -> 2022; anything else None."""
+    if "/" in text:
+        start = text.split("/")[0]
+        return _full_year(start) if start.isdigit() and len(start) == 2 else _int(start)
+    return _int(text)

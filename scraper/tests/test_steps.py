@@ -188,3 +188,21 @@ def test_a_run_can_be_limited_to_one_league():
     s.conn.execute("INSERT INTO leagues VALUES ('Premier League', 'premier_league_GB1', NULL)")
     s.add_league("Saudi Pro League", "saudi_pro_league_SA1", "logo.png")
     assert s.leagues() == [("Saudi Pro League", "saudi_pro_league_SA1")]
+
+
+def test_honours_tell_who_really_won_and_lift_fame(store):
+    store.add_squad([pages.Player(8024, "Diego Maradona", None, None, None, "/diego-maradona/profil/spieler/8024"),
+                     pages.Player(9, "Squad filler", None, None, None, "/squad-filler/profil/spieler/9")],
+                    [pages.Membership(8024, 1986, None, "ssc_neapel", None, None),
+                     pages.Membership(9, 1986, None, "ssc_neapel", None, None)])
+    store.add_special("Serie A winner", "serie_a_IT1_winner", "/serie_a/erfolge/wettbewerb/IT1",
+                      "https://tmssl.akamaized.net/images/erfolge/verybigquad/13.png?lm=1", "league_winner")
+    store.add_special_teams("serie_a_IT1_winner", [(1986, "ssc_neapel")])
+    site = {"/diego-maradona/erfolge/spieler/8024": page("achievements_8024")}  # the filler's page fails
+    steps.honours(FakeFetch(site), store)
+    assert rows(store, "SELECT * FROM specialHonour") == [("serie_a_IT1_winner", "erfolge/13")]
+    assert rows(store, "SELECT year, team_id FROM playerHonour WHERE player_id = 8024 AND honour = 'erfolge/13'"
+                       " ORDER BY year") == [(1986, "ssc_neapel"), (1989, "ssc_neapel")]
+    assert rows(store, "SELECT player_id, honours_known FROM players ORDER BY player_id") == [(9, 0), (8024, 1)]
+    maradona, filler = (f for (f,) in rows(store, "SELECT fame FROM players ORDER BY player_id DESC"))
+    assert maradona > filler + 30000  # the World Cup counts
