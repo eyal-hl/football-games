@@ -52,7 +52,8 @@ async def frontend(full_path: str):
     file = (FRONT_DIST / full_path).resolve()
     if full_path and file.is_file() and file.is_relative_to(FRONT_DIST.resolve()):
         return FileResponse(file)
-    return FileResponse(FRONT_DIST / "index.html")
+    # Always ask again for index.html, so a deploy reaches every browser at once (its assets have hashed names).
+    return FileResponse(FRONT_DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 if __name__=="__main__":
