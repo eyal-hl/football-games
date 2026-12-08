@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extend, isSolved, last, newChain, steps, undo, verdict, Chain } from './chain';
+import { extend, extendBack, first, isSolved, join, last, newChain, steps, undo, verdict, Chain } from './chain';
 
 const p = (id: number) => ({ player_id: id, name: `P${id}`, img_ref: '' });
 const juve = [{ team_name: 'Juventus FC', years: '2011-2014' }];
@@ -19,7 +19,7 @@ describe('chain', () => {
     expect(c.links[0].via).toEqual(juve);
   });
 
-  it("refuses someone who never shared a Squad with the last Player", () => {
+  it('refuses someone who never shared a Squad with the last Player', () => {
     expect(extend(start, p(2), [])).toBe('never-teammates');
   });
 
@@ -45,5 +45,49 @@ describe('chain', () => {
     const c = extend(extend(start, p(2), juve) as Chain, p(9), juve) as Chain;
     expect(verdict(c, 2)).toBe('shortest');
     expect(verdict(c, 1)).toBe('longer');
+  });
+
+  const chelsea = [{ team_name: 'Chelsea FC', years: '2015' }];
+  const milan = [{ team_name: 'AC Milan', years: '2009' }];
+
+  it('adds a Teammate of the target to the end side', () => {
+    const c = extendBack(start, p(8), chelsea) as Chain;
+    expect(first(c).player_id).toBe(8);
+    expect(last(c).player_id).toBe(1);
+    expect(steps(c)).toBe(1);
+    expect(isSolved(c)).toBe(false);
+  });
+
+  it('refuses the target, or anyone already in the chain, on the end side', () => {
+    expect(extendBack(start, p(9), chelsea)).toBe('already-in-chain');
+    const c = extendBack(start, p(8), chelsea) as Chain;
+    expect(extendBack(c, p(8), chelsea)).toBe('already-in-chain');
+    expect(extend(c, p(8), chelsea)).toBe('already-in-chain');
+    expect(extend(c, p(9), chelsea)).toBe('already-in-chain');
+  });
+
+  it('joins the two sides into one strand, read from the start', () => {
+    // 1 -juve- 2 ... 7 -milan- 8 -chelsea- 9
+    let c = extend(start, p(2), juve) as Chain;
+    c = extendBack(c, p(8), chelsea) as Chain;
+    c = extendBack(c, p(7), milan) as Chain;
+    const bridge = [{ team_name: 'Inter', years: '2012' }];
+    const done = join(c, bridge) as Chain;
+    expect(isSolved(done)).toBe(true);
+    expect(steps(done)).toBe(4);
+    expect(done.back).toEqual([]);
+    expect(done.links.map((l) => [l.player.player_id, l.via[0].team_name])).toEqual([
+      [2, 'Juventus FC'],
+      [7, 'Inter'],
+      [8, 'AC Milan'],
+      [9, 'Chelsea FC'],
+    ]);
+  });
+
+  it('undoes the newest handshake, on whichever side', () => {
+    const one = extend(start, p(2), juve) as Chain;
+    const two = extendBack(one, p(8), chelsea) as Chain;
+    expect(undo(two)).toEqual(one);
+    expect(undo(one)).toEqual(start);
   });
 });

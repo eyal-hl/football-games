@@ -5,7 +5,20 @@ import { teamColor } from '../../data/teamColor';
 import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
 import ClubList from './ClubList';
-import { Chain, ChainPlayer, Link, extend, isSolved, last, newChain, steps, undo } from './chain';
+import {
+  Chain,
+  ChainPlayer,
+  Link,
+  extend,
+  extendBack,
+  first,
+  isSolved,
+  join,
+  last,
+  newChain,
+  steps,
+  undo,
+} from './chain';
 import { POOLS } from '../../data/pools';
 import css from './ChainPage.module.css';
 
@@ -153,7 +166,7 @@ const ChainPage = () => {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the newest handshake in view above the docked search.
-  const length = chain?.links.length ?? 0;
+  const length = chain ? steps(chain) : 0;
   useEffect(() => {
     if (length > 0) strandEnd.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [length]);
@@ -180,29 +193,32 @@ const ChainPage = () => {
     }
   };
 
+  /** A Teammate of either end of the gap: the start side's last Player or the end side's first. */
   const add = async (player: Player) => {
     if (!chain || busy) return;
     setBusy(true);
     setNote({ kind: 'plain', text: `Checking ${player.name}…` });
     try {
-      const prev = last(chain);
-      const via = await fetchConnection(prev.player_id, player.player_id);
-      const next = extend(chain, player, via);
+      const head = last(chain);
+      const tail = first(chain);
+      const toTarget = player.player_id === chain.end.player_id;
+      const [viaHead, viaTail] = await Promise.all([
+        fetchConnection(head.player_id, player.player_id),
+        toTarget ? Promise.resolve([]) : fetchConnection(player.player_id, tail.player_id),
+      ]);
+      const next = viaHead.length || toTarget ? extend(chain, player, viaHead) : extendBack(chain, player, viaTail);
       if (next === 'already-in-chain') {
         setNote({ kind: 'plain', text: `${player.name} is already in your chain.` });
         return;
       }
       if (next === 'never-teammates') {
-        setNote({ kind: 'bad', text: `${player.name} never shared a squad with ${prev.name}.` });
+        const whom = toTarget ? head.name : `${head.name} or ${tail.name}`;
+        setNote({ kind: 'bad', text: `${player.name} never shared a squad with ${whom}.` });
         return;
       }
-      // If the new link played with the target too, the chain closes itself.
-      let done = next;
-      if (!isSolved(next)) {
-        const toEnd = await fetchConnection(player.player_id, chain.end.player_id);
-        const closed = extend(next, chain.end, toEnd);
-        if (typeof closed !== 'string') done = closed;
-      }
+      // Played with both sides: the chain closes through them.
+      const closed = viaHead.length && viaTail.length ? join(next, viaTail) : next;
+      const done = typeof closed === 'string' ? next : closed;
       setChain(done);
       setNote(null);
       if (isSolved(done)) reveal(done);
@@ -287,14 +303,14 @@ const ChainPage = () => {
                 {playing ? (
                   <div className={css.missing}>
                     <PlayerSearch
-                      label={`Who played with ${last(chain).name}?`}
+                      label={`Who played with ${last(chain).name} or ${first(chain).name}?`}
                       placeholder="Type a name"
                       onPick={add}
                       results="inline"
                       context={
                         <span className={css.sheetContext}>
                           <img src={last(chain).img_ref} alt="" />
-                          Who played with {last(chain).name}?
+                          Who played with {last(chain).name} or {first(chain).name}?
                           <span className={css.sheetTarget}>Heading for {chain.end.name}</span>
                         </span>
                       }
@@ -306,7 +322,7 @@ const ChainPage = () => {
                       <span className={css.count}>
                         {steps(chain) === 0 ? 'No handshakes yet' : `${handshakes(steps(chain))} so far`}
                       </span>
-                      {chain.links.length > 0 && (
+                      {steps(chain) > 0 && (
                         <button
                           type="button"
                           className={css.textButton}
@@ -325,6 +341,12 @@ const ChainPage = () => {
                   <span className={css.count}>Gave up after {handshakes(steps(chain))}</span>
                 )}
               </li>
+              {[...chain.back].reverse().map((link) => (
+                <Fragment key={link.player.player_id}>
+                  <PlayerNode player={link.player} easy={easy} landing />
+                  <Handshake via={link.via} />
+                </Fragment>
+              ))}
               <PlayerNode player={chain.end} role="The target" easy={easy} />
             </>
           )}
