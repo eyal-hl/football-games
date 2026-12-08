@@ -6,6 +6,7 @@ import CriterionPicker from '../components/CriterionPicker';
 import PlayerSearch from '../components/PlayerSearch';
 import PlayerCareer from '../components/PlayerCareer';
 import Sheet from '../components/Sheet';
+import { shareLink } from '../components/share';
 import css from './Explore.module.css';
 
 /** How each condition reads on its card: "Played for" Chelsea. */
@@ -72,6 +73,11 @@ const CombosPage = () => {
   const [career, setCareer] = useState<Player | null>(null);
   // The player whose met and missed conditions are open (only when not every one is needed).
   const [opened, setOpened] = useState<number | null>(null);
+  const [shared, setShared] = useState(false);
+  const share = async () => {
+    const title = shown.map((c) => `${READS[c.type]} ${c.name}`).join(' and ');
+    setShared((await shareLink(`Combos: ${title}`, `combos?${params.toString()}`)) === 'copied');
+  };
   const named = (r: CriterionRef) => shown.find((c) => fromRef(c) === fromRef(r));
 
   const write = (next: string[], lockedNext: Set<string>, n: number) => {
@@ -96,6 +102,7 @@ const CombosPage = () => {
   const remove = (ref: string) => setRefs(refs.map(fromRef).filter((r) => r !== ref));
 
   useEffect(() => {
+    setShared(false);
     const asked = key ? (key.split('|').map(toRef) as CriterionRef[]) : [];
     const musts = lockKey ? lockKey.split('|') : [];
     const free = asked.filter((r) => !musts.includes(fromRef(r)));
@@ -246,9 +253,14 @@ const CombosPage = () => {
                     ? 'One player fits'
                     : `${total.toLocaleString()} players fit`}
             </h2>
-            <button type="button" className={css.textButton} onClick={() => setRefs([])}>
-              Start over
-            </button>
+            <span className={css.summaryActions}>
+              <button type="button" className={css.textButton} onClick={share}>
+                {shared ? 'Link copied' : 'Share'}
+              </button>
+              <button type="button" className={css.textButton} onClick={() => setRefs([])}>
+                Start over
+              </button>
+            </span>
           </div>
           {load?.state === 'error' && <p className={css.bad}>{load.message}</p>}
           {load?.state === 'done' && load.matching.total > load.matching.players.length && (

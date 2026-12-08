@@ -4,6 +4,7 @@ import { fetchConnection, fetchPath, fetchPlayer, fetchWellKnown } from '../../a
 import { Connection, Player } from '../../api/types';
 import { teamColor } from '../../data/teamColor';
 import PlayerSearch from '../../components/PlayerSearch';
+import { shareLink } from '../../components/share';
 import Sticker from '../../components/Sticker';
 import ClubList from './ClubList';
 import {
@@ -238,18 +239,8 @@ const ChainPage = () => {
   /** A link to this pair, or to your solved chain: the phone's share sheet, else the clipboard. */
   const share = async () => {
     if (!chain) return;
-    const url = `${window.location.origin}${import.meta.env.BASE_URL}chain?${shareQuery(chain)}`;
-    const title = `${chain.start.name} to ${chain.end.name}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `Chain: ${title}`, url });
-      } else {
-        await navigator.clipboard.writeText(url);
-        setShareNote('Link copied');
-      }
-    } catch {
-      // Closing the share sheet is not an error.
-    }
+    const done = await shareLink(`Chain: ${chain.start.name} to ${chain.end.name}`, `chain?${shareQuery(chain)}`);
+    if (done === 'copied') setShareNote('Link copied');
   };
 
   /** A random pair of well-known players who weren't teammates themselves. */
