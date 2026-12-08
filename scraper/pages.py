@@ -4,6 +4,7 @@ Pure functions: paths and HTML in, tuples out. No network, no database.
 Every path is relative to BASE_URL. IDs are slugs: `/real-madrid/...` -> `real_madrid`.
 """
 import json
+import re
 from datetime import datetime
 from typing import List, NamedTuple, Optional, Tuple
 
@@ -276,3 +277,27 @@ def _season_text(text: str) -> Optional[int]:
         start = text.split("/")[0]
         return _full_year(start) if start.isdigit() and len(start) == 2 else _int(start)
     return _int(text)
+
+
+class NationalTeam(NamedTuple):
+    """The senior national team a Player played for, from the header of any of their pages."""
+    team_id: str  # e.g. 'argentinien'
+    name: str     # e.g. 'Argentina'
+    caps: int
+
+
+def national_team(html: str) -> Optional[NationalTeam]:
+    """The Player's senior national team and caps, or None if they never played for one (youth teams,
+    'Argentina U20', don't count)."""
+    soup = BeautifulSoup(html, "html.parser")
+    team, caps = None, None
+    for li in soup.select("li.data-header__label"):
+        label = li.get_text(" ", strip=True)
+        link = li.find("a", href=lambda h: h and "/verein/" in h)
+        if label.lower().startswith(("current international", "former international")) and link:
+            team = (slug(link["href"]), link.get_text(strip=True))
+        elif label.lower().startswith("caps/goals"):
+            caps = _int(label.split(":", 1)[1].split("/")[0].strip())
+    if team is None or not caps or re.search(r"U\d{2}|olymp", team[1], re.I):
+        return None
+    return NationalTeam(team[0], team[1], caps)

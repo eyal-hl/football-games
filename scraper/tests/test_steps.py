@@ -204,5 +204,6 @@ def test_honours_tell_who_really_won_and_lift_fame(store):
     assert rows(store, "SELECT year, team_id FROM playerHonour WHERE player_id = 8024 AND honour = 'erfolge/13'"
                        " ORDER BY year") == [(1986, "ssc_neapel"), (1989, "ssc_neapel")]
     assert rows(store, "SELECT player_id, honours_known FROM players ORDER BY player_id") == [(9, 0), (8024, 1)]
+    assert rows(store, "SELECT national_known FROM players WHERE player_id = 8024") == [(1,)]
     maradona, filler = (f for (f,) in rows(store, "SELECT fame FROM players ORDER BY player_id DESC"))
     assert maradona > filler + 30000  # the World Cup counts

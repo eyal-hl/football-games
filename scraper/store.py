@@ -7,7 +7,7 @@ from typing import Iterable, List, Optional, Tuple
 
 from unidecode import unidecode
 
-from pages import Honour, Membership, Player, Team
+from pages import Honour, Membership, NationalTeam, Player, Team
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS leagues (
@@ -32,7 +32,11 @@ CREATE TABLE IF NOT EXISTS players (
     ref TEXT,
     fame INTEGER DEFAULT 0,  -- how well known, for ranking; set by Store.update_fame()
     peak_value INTEGER,      -- highest Transfermarkt market value in euros; NULL if never scraped or none
-    honours_known INTEGER DEFAULT 0  -- 1 once their achievements page is in playerHonour (even if empty)
+    honours_known INTEGER DEFAULT 0,  -- 1 once their achievements page is in playerHonour (even if empty)
+    national_team TEXT,      -- senior national team slug, e.g. 'argentinien'; NULL if none or not read yet
+    national_name TEXT,      -- e.g. 'Argentina'
+    caps INTEGER,            -- senior caps for it
+    national_known INTEGER DEFAULT 0  -- 1 once national_team has been read (even if none)
 );
 CREATE TABLE IF NOT EXISTS playerTeam (
     player_id INTEGER,
@@ -155,7 +159,8 @@ class Store:
         conn.executescript(SCHEMA)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(players)")}
         for column, kind in (("fame", "INTEGER DEFAULT 0"), ("peak_value", "INTEGER"),
-                             ("honours_known", "INTEGER DEFAULT 0")):
+                             ("honours_known", "INTEGER DEFAULT 0"), ("national_team", "TEXT"),
+                             ("national_name", "TEXT"), ("caps", "INTEGER"), ("national_known", "INTEGER DEFAULT 0")):
             if column not in columns:  # databases made before the column existed
                 conn.execute(f"ALTER TABLE players ADD COLUMN {column} {kind}")
         conn.execute("CREATE INDEX IF NOT EXISTS players_fame ON players (fame)")
@@ -182,6 +187,13 @@ class Store:
             "INSERT OR IGNORE INTO playerHonour (player_id, honour, name, year, team_id) VALUES (?, ?, ?, ?, ?)",
             [(player_id, *h) for h in honours])
         self.conn.execute("UPDATE players SET honours_known = 1 WHERE player_id = ?", (player_id,))
+
+    def set_national_team(self, player_id: int, team: Optional[NationalTeam]):
+        self.conn.execute("UPDATE players SET national_team = ?, national_name = ?, caps = ?, national_known = 1"
+                          " WHERE player_id = ?", (*(team or (None, None, None)), player_id))
+
+    def national_known(self, player_id: int) -> bool:
+        return bool(self._one("SELECT national_known FROM players WHERE player_id = ?", player_id))
 
     def honour_candidates(self, best_known: int = 3000) -> List[Tuple[int, str]]:
         """(player_id, ref) for Players whose honours matter, best-known first: everyone in a Squad that won

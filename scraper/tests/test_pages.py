@@ -107,3 +107,8 @@ def test_achievements_has_no_champions_league_for_zlatan():
     assert not [h for h in honours if h.honour == "erfolge/4"]
     assert ("erfolge/4", 2014, "fc_barcelona") in [(h.honour, h.year, h.team_id)
                                                     for h in pages.achievements(page("achievements_28003"))]
+
+
+def test_national_team_from_the_player_header():
+    assert pages.national_team(page("header_28003")) == pages.NationalTeam("argentinien", "Argentina", 208)
+    assert pages.national_team(page("achievements_8024")) is None  # a page without the header

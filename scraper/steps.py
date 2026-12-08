@@ -159,11 +159,14 @@ def market_values(fetch: Fetch, store: Store, hours: Optional[float] = None):
 
 
 def honours(fetch: Fetch, store: Store, hours: Optional[float] = None):
-    """Every candidate Player's titles and awards (store.honour_candidates), best-known first, once each.
+    """Every candidate Player's titles and awards (store.honour_candidates), and their senior national team
+    from the same page's header, best-known first, once each.
     Logged as `honours:<player_id>` (how many), so it resumes; with `hours`, stops after that long."""
     store.link_special_honours()
     deadline = time.monotonic() + hours * 3600 if hours else None
-    todo = [(pid, ref) for pid, ref in store.honour_candidates() if store.logged(f"honours:{pid}") is None]
+    # Players read before the national team was read from the same page are read again.
+    todo = [(pid, ref) for pid, ref in store.honour_candidates()
+            if store.logged(f"honours:{pid}") is None or not store.national_known(pid)]
     print(f"{len(todo)} Players' achievements to fetch")
     for i, (pid, ref) in enumerate(todo, 1):
         if deadline and time.monotonic() > deadline:
@@ -174,6 +177,7 @@ def honours(fetch: Fetch, store: Store, hours: Optional[float] = None):
             continue  # not logged: retried next run
         found = pages.achievements(html)
         store.set_honours(pid, found)
+        store.set_national_team(pid, pages.national_team(html))
         store.log(f"honours:{pid}", len(found))
         store.commit()
         if i % 500 == 0:
