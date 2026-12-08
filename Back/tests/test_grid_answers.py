@@ -27,8 +27,11 @@ async def test_manager_means_played_for_the_team_in_a_season_they_managed(sessio
     assert await answers(session, ("manager", "boss"), ("nationality", "Argentina")) == set()
 
 
-async def test_title_means_was_in_the_winning_squad(session):
-    assert await answers(session, ("title", "cup"), ("team", "a")) == {1, 2}
+async def test_title_goes_by_the_achievements_page_where_we_have_one(session):
+    # A won the Cup in 2010 with 1 and 2 in its Squad. 2's achievements page doesn't list it (left early);
+    # 1 has no page read, so their Squad counts. 5's page lists it, won with a club we don't scrape.
+    assert await answers(session, ("title", "cup"), ("team", "a")) == {1}
+    assert await answers(session, ("title", "cup"), ("nationality", "Brazil")) == {5}
 
 
 async def test_league_counts_every_team_in_it(session):

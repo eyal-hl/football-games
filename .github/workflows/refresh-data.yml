@@ -5,7 +5,7 @@
 # What it scrapes: new League Seasons (a new season's tables), the latest 2 Seasons' Squads again (late
 # transfers), Squads for any Team-Season still missing one, the Specials (titles, managers), peak market
 # values again for the top 2,000 active Players (monthly), and values for Players who have none yet
-# (up to 2 hours a run; the rest next week).
+# (up to 2 hours a run; the rest next week), and the achievements pages of new title winners (the same).
 # Run it by hand from Actions > Refresh data > Run workflow.
 name: Refresh data
 
@@ -43,7 +43,7 @@ jobs:
 
       - name: Scrape
         working-directory: scraper
-        run: python -u main.py league-seasons refresh-squads missing-squads specials refresh-values market-values --hours 2
+        run: python -u main.py league-seasons refresh-squads missing-squads specials refresh-values market-values honours --hours 2
 
       - name: Publish if anything was added
         id: publish

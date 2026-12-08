@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from models.base import SQLModel
+from models.honours import PlayerHonourModel, SpecialHonourModel
 from models.leagues import LeagueModel
 from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
@@ -63,6 +64,11 @@ async def session():
         s.add(SpecialTeamModel(special_id="boss", team_id="b", year=2012))
         s.add(SpecialsModel(special_id="cup", name="The Cup", ref="", img_ref="cup.png", type="cup_winner"))
         s.add(SpecialTeamModel(special_id="cup", team_id="a", year=2010))
+        # Achievements pages: Player 2 left A before it won the Cup; Player 5 won it abroad (no Squad here).
+        s.add(SpecialHonourModel(special_id="cup", honour="erfolge/9"))
+        for pid in (2, 5):
+            (await s.get(PlayerModel, pid)).honours_known = 1
+        s.add(PlayerHonourModel(player_id=5, honour="erfolge/9", year=2013, team_id="", name="Cup winner"))
         await s.commit()
         yield s
     await engine.dispose()

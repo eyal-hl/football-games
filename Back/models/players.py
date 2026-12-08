@@ -17,3 +17,5 @@ class PlayerModel(SQLModel):
     name_unaccented: Mapped[str] = mapped_column("name_unaccented")
     # How well known, for ranking: computed by the scraper (scraper/store.py, FAME_SQL) from the career.
     fame: Mapped[int] = mapped_column("fame", default=0)
+    # 1 once the scraper has read their achievements page into playerHonour (even if they won nothing).
+    honours_known: Mapped[int] = mapped_column("honours_known", default=0)

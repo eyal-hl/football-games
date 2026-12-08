@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import Select, and_, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.honours import PlayerHonourModel, SpecialHonourModel
 from models.leagues import LeagueModel
 from models.player_team import PlayerTeamModel
 from models.players import PlayerModel
@@ -220,7 +221,9 @@ def _satisfying(ref: Ref) -> Select:
                     .join(TeamSeasonModel, and_(TeamSeasonModel.team_id == pt.team_id,
                                                 TeamSeasonModel.year == pt.year))
                     .where(TeamSeasonModel.league_id == code))
-        case "title" | "manager":
+        case "title":
+            return _title_winners(code)
+        case "manager":
             return (select(pt.player_id)
                     .join(SpecialTeamModel, and_(SpecialTeamModel.team_id == pt.team_id,
                                                  SpecialTeamModel.year == pt.year))
@@ -244,6 +247,21 @@ def _satisfying(ref: Ref) -> Select:
                 raise InvalidCriterion(f"Player code must be a player_id, got {code!r}")
             return select(teammates_of(int(code)).c.player_id)
     raise InvalidCriterion(f"Unknown Criterion kind {kind!r}")
+
+
+def _title_winners(special_id: str) -> Select:
+    """Who won a title. A Player whose achievements page we have won it if it lists the title; that tells
+    apart a Squad member who left before the season ended (Zlatan, Barcelona 2010/11). Anyone else, or a
+    title with no known honour, falls back to being in the winning Squad that Season."""
+    pt, st, sh, ph = PlayerTeamModel, SpecialTeamModel, SpecialHonourModel, PlayerHonourModel
+    has_honour = select(sh.honour).where(sh.special_id == special_id).exists()
+    by_honour = (select(ph.player_id).join(sh, sh.honour == ph.honour).where(sh.special_id == special_id))
+    by_squad = (select(pt.player_id)
+                .join(st, and_(st.team_id == pt.team_id, st.year == pt.year))
+                .join(PlayerModel, PlayerModel.player_id == pt.player_id)
+                .where(st.special_id == special_id, (PlayerModel.honours_known != 1) | ~has_honour))
+    either = union_all(by_honour, by_squad).subquery()
+    return select(either.c.player_id)
 
 
 async def _lookup(session: AsyncSession, refs: List[Ref]) -> Dict[Ref, Criterion]:
