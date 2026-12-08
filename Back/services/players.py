@@ -46,16 +46,15 @@ class PlayerDataManager(BaseDataManager):
         """Players whose name contains `name` (or starts with it), best match first.
 
         Ranked by how the name matches: a whole word of it, or all of it ("Messi" in "Lionel Messi"), then the
-        start of the name, then the start of a later word, then anywhere. Within a rank, longer
-        best-known first (see `best_known_first`), so the famous Player comes before their namesakes.
+        start of any word of it ("demb" in "Demba Ba" and "Ousmane Dembele" alike), then anywhere. Within a
+        rank, best-known first (see `best_known_first`), so the famous Player comes before their namesakes.
         """
         query = unidecode(name).strip().lower()
         full = func.lower(PlayerModel.name_unaccented)
         rank = case(
             (or_(full == query, full.like(f"{query} %"), full.like(f"% {query}"), full.like(f"% {query} %")), 1),
-            (full.like(f"{query}%"), 2),
-            (full.like(f"% {query}%"), 3),
-            else_=4,
+            (or_(full.like(f"{query}%"), full.like(f"% {query}%")), 2),
+            else_=3,
         )
         stmt = (select(PlayerModel)
                 .where(full.like(("%" if search_from_middle else "") + query + "%"))

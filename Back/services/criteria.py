@@ -15,7 +15,7 @@ import pathlib
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from pydantic import BaseModel
-from sqlalchemy import Select, and_, func, select, union_all
+from sqlalchemy import Select, and_, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.leagues import LeagueModel
@@ -91,13 +91,14 @@ class Matching:
     total: int
     players: List[PlayerModel]
     met: List[int]
+    which: List[List[int]]  # which of the Criteria players[i] meets, as indexes into the list asked for
 
 
 async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] = None,
                    at_least: Optional[int] = None, must: Optional[List[Ref]] = None) -> Matching:
     """Players who satisfy every Criterion in `must`, and at least `at_least` of the Criteria in `refs` (all of
     them by default). Each Criterion may be met in a different Season. `met[i]` counts the `refs` Criteria
-    players[i] meets (not the musts). `limit` caps the list, not `total`."""
+    players[i] meets (not the musts), and `which[i]` names them. `limit` caps the list, not `total`."""
     must = list(must or [])
     if not refs and not must:
         raise InvalidCriterion("Give at least one Criterion")
@@ -109,19 +110,23 @@ async def matching(session: AsyncSession, refs: List[Ref], limit: Optional[int] 
         stmt = (select(PlayerModel).where(PlayerModel.player_id.in_(ids))
                 .order_by(*best_known_first(), PlayerModel.name).limit(limit))
         players = list((await session.scalars(stmt)).all())
-        return Matching(total=total or 0, players=players, met=[len(refs)] * len(players))
+        return Matching(total=total or 0, players=players, met=[len(refs)] * len(players),
+                        which=[list(range(len(refs)))] * len(players))
 
     _check_compatible(must)
     # One row per (Player, optional Criterion met), then keep the Players with enough rows who meet every must.
-    hits = union_all(*(_satisfying(r).distinct() for r in refs)).subquery()
-    counts = (select(hits.c[0].label("player_id"), func.count().label("met"))
-              .where(*(hits.c[0].in_(_satisfying(m)) for m in must))
-              .group_by(hits.c[0]).having(func.count() >= need).subquery())
+    each = [_satisfying(r).distinct().subquery() for r in refs]
+    hits = union_all(*(select(s.c[0].label("player_id"), literal(i).label("i")) for i, s in enumerate(each))).subquery()
+    counts = (select(hits.c.player_id, func.count().label("met"), func.group_concat(hits.c.i).label("which"))
+              .where(*(hits.c.player_id.in_(_satisfying(m)) for m in must))
+              .group_by(hits.c.player_id).having(func.count() >= need).subquery())
     total = await session.scalar(select(func.count()).select_from(counts))
-    stmt = (select(PlayerModel, counts.c.met).join(counts, counts.c.player_id == PlayerModel.player_id)
+    stmt = (select(PlayerModel, counts.c.met, counts.c.which)
+            .join(counts, counts.c.player_id == PlayerModel.player_id)
             .order_by(counts.c.met.desc(), *best_known_first(), PlayerModel.name).limit(limit))
     rows = (await session.execute(stmt)).all()
-    return Matching(total=total or 0, players=[r[0] for r in rows], met=[r[1] for r in rows])
+    return Matching(total=total or 0, players=[r[0] for r in rows], met=[r[1] for r in rows],
+                    which=[sorted(int(i) for i in str(r[2]).split(",")) for r in rows])
 
 
 async def answers(session: AsyncSession, a: Ref, b: Ref) -> List[PlayerModel]:

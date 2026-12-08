@@ -53,3 +53,9 @@ async def test_well_known_lists_the_most_famous_first(session):
     await add(session, 108, "Wayne Amos", fame=6000)
     found = await PlayerDataManager(session).well_known(limit=2)
     assert [p.name for p in found] == ["Wayne Amos", "Ben Amos"]
+
+
+async def test_a_later_word_starting_with_it_counts_as_much_as_the_first(session):
+    await add(session, 110, "Demba Ba", fame=10000)
+    await add(session, 111, "Ousmane Dembélé", fame=150000, unaccented="Ousmane Dembele")
+    assert await names(session, "demb") == ["Ousmane Dembélé", "Demba Ba"]

@@ -1,5 +1,6 @@
 import { CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
-import { fetchConnection, fetchPath, fetchWellKnown } from '../../api/client';
+import { useSearchParams } from 'react-router-dom';
+import { fetchConnection, fetchPath, fetchPlayer, fetchWellKnown } from '../../api/client';
 import { Connection, Player } from '../../api/types';
 import { teamColor } from '../../data/teamColor';
 import PlayerSearch from '../../components/PlayerSearch';
@@ -12,10 +13,13 @@ import {
   extend,
   extendBack,
   first,
+  isSharedSolution,
   isSolved,
   join,
   last,
   newChain,
+  readShare,
+  shareQuery,
   steps,
   undo,
 } from './chain';
@@ -40,6 +44,10 @@ type Note = { kind: 'bad' | 'plain'; text: string } | null;
 /** The chains found so far, shortest first; each one avoids the middle Players of those before it. */
 type Shortest =
   { state: 'loading' } | { state: 'none' } | { state: 'done'; routes: Link[][]; more: 'idle' | 'loading' | 'none' };
+
+const MORE_ROUTES = 5;
+
+const avoidIds = (chain: Chain) => chain.avoid.map((p) => p.player_id);
 
 /** The Players between start and end on every route shown, for the next search to step around. */
 const middles = (routes: Link[][]) => routes.flatMap((links) => links.slice(0, -1).map((l) => l.player.player_id));
@@ -78,6 +86,37 @@ const PlayerNode = ({
       {easy && <ClubList playerId={player.player_id} />}
     </div>
   </li>
+);
+
+/** A chosen Player, big enough to recognise at a glance, with a way to take them back. */
+const Picked = ({ player, label, onClear }: { player: ChainPlayer; label: string; onClear: () => void }) => (
+  <div className={css.picked}>
+    <img src={player.img_ref} alt="" />
+    <span className={css.pickedText}>
+      <span className={css.pickedLabel}>{label}</span>
+      <span className={css.pickedName}>{player.name}</span>
+    </span>
+    <button type="button" className={css.unpick} onClick={onClear} aria-label={`Remove ${player.name}`}>
+      ×
+    </button>
+  </div>
+);
+
+/** The Players a chain may not go through, as faces and names. */
+const AvoidList = ({ players, onRemove }: { players: ChainPlayer[]; onRemove?: (p: ChainPlayer) => void }) => (
+  <ul className={css.avoidList}>
+    {players.map((p) => (
+      <li key={p.player_id}>
+        <img src={p.img_ref} alt="" />
+        {p.name}
+        {onRemove && (
+          <button type="button" onClick={() => onRemove(p)} aria-label={`Allow ${p.name} again`}>
+            ×
+          </button>
+        )}
+      </li>
+    ))}
+  </ul>
 );
 
 /** A handshake: a line in the shared club's colour, labelled with the clubs and Seasons. */
@@ -128,6 +167,12 @@ const ChainPage = () => {
   const [shortest, setShortest] = useState<Shortest | null>(null);
   const [customFrom, setCustomFrom] = useState<Player | null>(null);
   const [customTo, setCustomTo] = useState<Player | null>(null);
+  const [customAvoid, setCustomAvoid] = useState<Player[]>([]);
+  // A chain someone shared, solved: shown as theirs until you try the pair yourself.
+  const [sharedSolution, setSharedSolution] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const customBox = useRef<HTMLDetailsElement>(null);
   const [easy, setEasy] = useState(() => localStorage.getItem(EASY_KEY) === '1');
   const [poolSize, setPoolSize] = useState(() => Number(localStorage.getItem(POOL_KEY)) || POOLS[0].size);
   const strandEnd = useRef<HTMLLIElement>(null);
@@ -138,21 +183,73 @@ const ChainPage = () => {
     localStorage.setItem(EASY_KEY, on ? '1' : '0');
   };
 
-  /** Either end of a chosen pair, in any order; the chain starts once both are picked. */
-  const pickCustom = (from: Player | null, to: Player | null) => {
-    setCustomFrom(from);
-    setCustomTo(to);
-    if (from && to && from.player_id !== to.player_id) {
-      start(from, to);
-      setCustomFrom(null);
-      setCustomTo(null);
+  const customReady = customFrom && customTo && customFrom.player_id !== customTo.player_id;
+  const startCustom = () => {
+    if (!customFrom || !customTo) return;
+    start(customFrom, customTo, customAvoid);
+    if (customBox.current) customBox.current.open = false;
+  };
+  const avoidCustom = (p: Player) =>
+    !customAvoid.some((a) => a.player_id === p.player_id) && setCustomAvoid([...customAvoid, p]);
+
+  const start = (a: ChainPlayer, b: ChainPlayer, avoid: ChainPlayer[] = []) => {
+    setChain(newChain(a, b, avoid));
+    setNote(null);
+    setShortest(null);
+    setSharedSolution(false);
+    setShareNote(null);
+    if (params.toString()) setParams({}, { replace: true });
+  };
+
+  /** Opens a shared link: the pair (and what to avoid) to play, or someone's solved chain to look at. */
+  const openShared = async (): Promise<boolean> => {
+    const shared = readShare(params);
+    if (!shared) return false;
+    setBusy(true);
+    try {
+      const ids = [shared.from, shared.to, ...shared.avoid, ...shared.route];
+      const found = new Map((await Promise.all(ids.map(fetchPlayer))).map((p) => [p.player_id, p]));
+      const [a, b] = [found.get(shared.from)!, found.get(shared.to)!];
+      let c = newChain(
+        a,
+        b,
+        shared.avoid.map((id) => found.get(id)!)
+      );
+      if (isSharedSolution(params)) {
+        const steps = [...shared.route, shared.to].map((id) => found.get(id)!);
+        const before = [a, ...steps.slice(0, -1)];
+        const vias = await Promise.all(steps.map((p, i) => fetchConnection(before[i].player_id, p.player_id)));
+        for (let i = 0; i < steps.length; i++) {
+          const next = extend(c, steps[i], vias[i]);
+          if (typeof next === 'string') break;
+          c = next;
+        }
+      }
+      setChain(c);
+      setSharedSolution(isSolved(c));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const start = (a: ChainPlayer, b: ChainPlayer) => {
-    setChain(newChain(a, b));
-    setNote(null);
-    setShortest(null);
+  /** A link to this pair, or to your solved chain: the phone's share sheet, else the clipboard. */
+  const share = async () => {
+    if (!chain) return;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}chain?${shareQuery(chain)}`;
+    const title = `${chain.start.name} to ${chain.end.name}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Chain: ${title}`, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setShareNote('Link copied');
+      }
+    } catch {
+      // Closing the share sheet is not an error.
+    }
   };
 
   /** A random pair of well-known players who weren't teammates themselves. */
@@ -175,7 +272,9 @@ const ChainPage = () => {
   };
 
   useEffect(() => {
-    randomPair();
+    openShared().then((opened) => {
+      if (!opened) randomPair();
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the newest handshake in view above the docked search.
@@ -192,21 +291,28 @@ const ChainPage = () => {
 
   const reveal = (c: Chain) => {
     setShortest({ state: 'loading' });
-    loadShortest(c.start, c.end)
+    loadShortest(c.start, c.end, avoidIds(c))
       .then((links) => setShortest(links ? { state: 'done', routes: [links], more: 'idle' } : { state: 'none' }))
       .catch(() => setShortest({ state: 'none' }));
   };
 
-  /** One more route that shares no middle Player with the ones already shown. */
-  const another = async () => {
+  /** Up to MORE_ROUTES more routes, each sharing no middle Player with any shown before it. */
+  const more = async () => {
     if (!chain || shortest?.state !== 'done') return;
-    const { routes } = shortest;
+    let { routes } = shortest;
     setShortest({ ...shortest, more: 'loading' });
     try {
-      const links = await loadShortest(chain.start, chain.end, middles(routes));
-      // A direct handshake has no middle to avoid, so it would come back again.
-      const fresh = links && links.length > 1;
-      setShortest({ state: 'done', routes: fresh ? [...routes, links] : routes, more: fresh ? 'idle' : 'none' });
+      for (let i = 0; i < MORE_ROUTES; i++) {
+        const links = await loadShortest(chain.start, chain.end, [...avoidIds(chain), ...middles(routes)]);
+        // A direct handshake has no middle to avoid, so it would come back again.
+        if (!links || links.length < 2) {
+          setShortest({ state: 'done', routes, more: 'none' });
+          return;
+        }
+        routes = [...routes, links];
+        setShortest({ state: 'done', routes, more: 'loading' });
+      }
+      setShortest({ state: 'done', routes, more: 'idle' });
     } catch {
       setShortest({ state: 'done', routes, more: 'none' });
     }
@@ -226,6 +332,10 @@ const ChainPage = () => {
         toTarget ? Promise.resolve([]) : fetchConnection(player.player_id, tail.player_id),
       ]);
       const next = viaHead.length || toTarget ? extend(chain, player, viaHead) : extendBack(chain, player, viaTail);
+      if (next === 'avoided') {
+        setNote({ kind: 'bad', text: `${player.name} is off limits in this chain.` });
+        return;
+      }
       if (next === 'already-in-chain') {
         setNote({ kind: 'plain', text: `${player.name} is already in your chain.` });
         return;
@@ -265,15 +375,31 @@ const ChainPage = () => {
       <header className={css.head}>
         <div className={css.titleRow}>
           <h1 className={css.title}>Chain</h1>
+          {chain && (
+            <button type="button" className={css.secondary} onClick={share}>
+              {solved && !sharedSolution ? 'Share your chain' : 'Share this pair'}
+            </button>
+          )}
           <button type="button" className={css.secondary} onClick={() => randomPair()} disabled={busy}>
             New pair
           </button>
+          {shareNote && (
+            <span className={css.shareNote} role="status">
+              {shareNote}
+            </span>
+          )}
         </div>
         <p className={css.lede}>
           {chain
             ? `Get from ${surname(chain.start.name)} to ${surname(chain.end.name)} through teammates, one shared squad at a time.`
             : 'Picking two players…'}
         </p>
+        {chain && chain.avoid.length > 0 && (
+          <div className={css.avoiding}>
+            <span>Not through</span>
+            <AvoidList players={chain.avoid} />
+          </div>
+        )}
         <div className={css.options}>
           <label className={css.easy}>
             Pairs from
@@ -298,22 +424,36 @@ const ChainPage = () => {
             <input type="checkbox" checked={easy} onChange={(e) => toggleEasy(e.target.checked)} />
             Easy mode: show every club
           </label>
-          <details className={css.custom}>
+          <details className={css.custom} ref={customBox}>
             <summary>Choose your own pair</summary>
             <div className={css.customBody}>
-              <PlayerSearch
-                label="From"
-                placeholder="First player"
-                onPick={(p) => pickCustom(p, customTo)}
-                hint={customFrom ? `From ${customFrom.name}` : undefined}
-              />
-              <PlayerSearch
-                label="To"
-                placeholder="Second player"
-                onPick={(p) => pickCustom(customFrom, p)}
-                hint={customTo ? `To ${customTo.name}` : undefined}
-              />
+              {customFrom ? (
+                <Picked player={customFrom} label="From" onClear={() => setCustomFrom(null)} />
+              ) : (
+                <PlayerSearch label="From" placeholder="First player" onPick={setCustomFrom} />
+              )}
+              {customTo ? (
+                <Picked player={customTo} label="To" onClear={() => setCustomTo(null)} />
+              ) : (
+                <PlayerSearch label="To" placeholder="Second player" onPick={setCustomTo} />
+              )}
             </div>
+            <div className={css.customAvoid}>
+              <PlayerSearch
+                label="Without going through (optional)"
+                placeholder="A player to leave out"
+                onPick={avoidCustom}
+              />
+              {customAvoid.length > 0 && (
+                <AvoidList
+                  players={customAvoid}
+                  onRemove={(p) => setCustomAvoid(customAvoid.filter((a) => a.player_id !== p.player_id))}
+                />
+              )}
+            </div>
+            <button type="button" className={css.primary} onClick={startCustom} disabled={!customReady}>
+              {customReady ? `Link ${surname(customFrom.name)} to ${surname(customTo.name)}` : 'Pick both players'}
+            </button>
           </details>
         </div>
       </header>
@@ -379,6 +519,20 @@ const ChainPage = () => {
         </ol>
       )}
 
+      {chain && sharedSolution && !shortest && (
+        <section className={css.answer} aria-label="A shared chain">
+          <h2 className={css.verdict}>Someone linked these two in {handshakes(steps(chain))}. Can you match it?</h2>
+          <div className={css.answerActions}>
+            <button type="button" className={css.primary} onClick={() => start(chain.start, chain.end, chain.avoid)}>
+              Try it yourself
+            </button>
+            <button type="button" className={css.secondary} onClick={() => reveal(chain)}>
+              Show the shortest chain
+            </button>
+          </div>
+        </section>
+      )}
+
       {chain && shortest && (
         <section className={css.answer} aria-label="Shortest chain" ref={answer}>
           {shortest.state === 'loading' && <p className={css.muted}>Finding the shortest chain…</p>}
@@ -387,7 +541,9 @@ const ChainPage = () => {
           )}
           {shortest.state === 'done' && (
             <>
-              <h2 className={css.verdict}>{verdict()}</h2>
+              <h2 className={css.verdict}>
+                {sharedSolution ? `The shortest chain takes ${handshakes(best ?? 0)}.` : verdict()}
+              </h2>
               <div className={css.routes}>
                 {shortest.routes.map((links, r) => (
                   <div key={links.map((l) => l.player.player_id).join('-')} className={css.route}>
@@ -404,13 +560,8 @@ const ChainPage = () => {
                 {shortest.more === 'none' ? (
                   <p className={css.muted}>No other route without the players above.</p>
                 ) : (
-                  <button
-                    type="button"
-                    className={css.secondary}
-                    onClick={another}
-                    disabled={shortest.more === 'loading'}
-                  >
-                    {shortest.more === 'loading' ? 'Looking for another route…' : 'Show another route'}
+                  <button type="button" className={css.secondary} onClick={more} disabled={shortest.more === 'loading'}>
+                    {shortest.more === 'loading' ? 'Looking for more routes…' : `Show ${MORE_ROUTES} more routes`}
                   </button>
                 )}
                 <button type="button" className={css.primary} onClick={() => randomPair()} disabled={busy}>

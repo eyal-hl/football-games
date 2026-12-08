@@ -114,6 +114,8 @@ async def test_at_least_some_of_the_criteria(session):
     refs = [("team", "a"), ("team", "b"), ("team", "c")]
     result = await criteria.matching(session, refs, at_least=2)
     assert {p.player_id for p in result.players} == {1, 3, 6} and result.total == 3 and result.met == [2, 2, 2]
+    which = {p.player_id: w for p, w in zip(result.players, result.which)}
+    assert which == {1: [0, 1], 3: [0, 1], 6: [1, 2]}
     one = await criteria.matching(session, refs, at_least=1)
     assert one.total == 6
 

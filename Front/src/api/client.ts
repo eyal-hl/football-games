@@ -112,6 +112,9 @@ export const fetchConnections = (playerId: string, others: string[]) =>
     players: others.join(','),
   });
 
+/** One Player by id. */
+export const fetchPlayer = (playerId: number) => get<Player>(`/players/${playerId}`);
+
 export const fetchHistory = (playerId: string | number) =>
   get<HistoryEntry[]>(`/player_teams/team_history/${playerId}`);
 

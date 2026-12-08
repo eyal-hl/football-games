@@ -17,9 +17,20 @@
 
 .titleRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.titleRow > h1 {
+  flex: 1 1 auto;
+}
+
+.shareNote {
+  flex: 1 1 100%;
+  text-align: right;
+  font-size: var(--step--1);
+  color: var(--foil);
 }
 
 .title {
@@ -402,4 +413,130 @@
   .name {
     font-size: var(--step-1);
   }
+}
+
+/* Choosing your own pair: a picked Player is a big face and name, so you see at once who you chose. */
+.picked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  min-height: 4.5rem;
+  border: 2px solid var(--foil);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.picked img {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+  background: var(--chalk);
+}
+
+.pickedText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.pickedLabel {
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.pickedName {
+  font-size: var(--step-1);
+  font-weight: 800;
+  font-variation-settings: 'wdth' 62;
+  color: var(--chalk);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unpick {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.unpick:hover {
+  border-color: var(--chalk);
+}
+
+.customAvoid {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-5);
+  font-size: var(--step-0);
+}
+
+.custom > .primary {
+  margin-bottom: var(--space-4);
+}
+
+/* Players the chain may not go through: faces with names, crossed off. */
+.avoidList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.avoidList li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  font-size: var(--step-0);
+  font-weight: 650;
+  color: var(--chalk);
+  border: 1px dashed var(--card);
+  border-radius: 999px;
+  background: rgb(224 58 47 / 0.12);
+}
+
+.avoidList img {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top;
+  background: var(--chalk);
+  filter: grayscale(0.6);
+}
+
+.avoidList button {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--chalk);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.avoiding {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
 }

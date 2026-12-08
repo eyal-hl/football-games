@@ -70,6 +70,9 @@ const CombosPage = () => {
   const [shown, setShown] = useState<Criterion[]>([]);
   const [load, setLoad] = useState<Load | null>(null);
   const [career, setCareer] = useState<Player | null>(null);
+  // The player whose met and missed conditions are open (only when not every one is needed).
+  const [opened, setOpened] = useState<number | null>(null);
+  const named = (r: CriterionRef) => shown.find((c) => fromRef(c) === fromRef(r));
 
   const write = (next: string[], lockedNext: Set<string>, n: number) => {
     const keep = [...lockedNext].filter((m) => next.includes(m));
@@ -259,25 +262,49 @@ const CombosPage = () => {
           )}
           {load?.state === 'done' && (
             <ul className={css.cards}>
-              {load.matching.players.map((p, i) => (
-                <li key={p.player_id}>
-                  <button type="button" className={css.row} onClick={() => setCareer(p)}>
-                    <img src={p.img_ref} alt="" className={css.face} loading="lazy" />
-                    <span className={css.who}>
-                      <span className={css.name}>{p.name}</span>
-                      <span className={css.detail}>
-                        {[
-                          need < optional.length &&
-                            `${load.matching.met[i]} of ${optional.length}${locked.size ? ' others' : ''}`,
-                          p.birth_date && `b. ${p.birth_date.slice(0, 4)}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+              {load.matching.players.map((p, i) => {
+                const partial = need < optional.length;
+                const open = partial && opened === p.player_id;
+                return (
+                  <li key={p.player_id} className={css.card}>
+                    <button type="button" className={css.row} onClick={() => setCareer(p)}>
+                      <img src={p.img_ref} alt="" className={css.face} loading="lazy" />
+                      <span className={css.who}>
+                        <span className={css.name}>{p.name}</span>
+                        <span className={css.detail}>{p.birth_date && `b. ${p.birth_date.slice(0, 4)}`}</span>
                       </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    </button>
+                    {partial && (
+                      <button
+                        type="button"
+                        className={css.metToggle}
+                        aria-expanded={open}
+                        onClick={() => setOpened(open ? null : p.player_id)}
+                        title="Which ones?"
+                      >
+                        {load.matching.met[i]} of {optional.length}
+                        {locked.size ? ' others' : ''}
+                        <span aria-hidden="true">{open ? ' ▴' : ' ▾'}</span>
+                      </button>
+                    )}
+                    {open && (
+                      <ul className={css.metList}>
+                        {optional.map((r, k) => {
+                          const hit = load.matching.which?.[i]?.includes(k);
+                          const c = named(r);
+                          return (
+                            <li key={fromRef(r)} className={hit ? css.hit : css.miss}>
+                              <span aria-hidden="true">{hit ? '✓' : '✗'}</span>
+                              <span className="visually-hidden">{hit ? 'Meets' : 'Misses'} </span>
+                              {c ? `${READS[c.type]} ${c.name}` : fromRef(r)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

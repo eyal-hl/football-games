@@ -52,6 +52,8 @@ export interface Matching {
   players: Player[];
   /** How many of the Criteria players[i] meets. */
   met: number[];
+  /** Which ones: indexes into the Criteria asked for. */
+  which: number[][];
 }
 
 /** What a Squad search asks for. Every filter given must hold in the same Season. */

@@ -42,7 +42,7 @@ shrinking below readable.
 
 **Chain:** one vertical strand. Stickers are joined by handshakes: a short wire in the shared
 club's colour (the same club colours as the Connections graph), labelled with the club and Seasons.
-The gap still to close is a dashed wire, and the search sits in it, right above the target.
+The gap still to close is a dashed wire, and the search sits in it, right above the target. A chosen pair shows each picked player as a big face and name, and players to leave out as crossed-off chips; "Share" copies a link to the pair (or, once solved, your route). In Combos "at least N", each result shows "3 of 4" as a small toggle that opens which conditions it met.
 
 **Phones:** nothing ever floats over the game. On narrow screens a player search is a field-shaped
 button that opens a full-screen search sheet: one line saying what you're looking for, the field at

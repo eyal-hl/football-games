@@ -38,6 +38,7 @@ class MatchingSchema(BaseModel):
     total: int
     players: List[PlayersSlimSchema]
     met: List[int]  # how many of the Criteria players[i] meets
+    which: List[List[int]]  # which ones: indexes into `ref`
 
 
 @router.get("/matching", response_model=MatchingSchema)
@@ -54,7 +55,7 @@ async def get_matching(ref: List[str] = Query(default=[], description="Criteria 
     except criteria.InvalidCriterion as e:
         raise HTTPException(status_code=400, detail=str(e))
     return MatchingSchema(total=result.total, players=[PlayersSlimSchema(**p.to_dict()) for p in result.players],
-                          met=result.met)
+                          met=result.met, which=result.which)
 
 
 @router.get("/all_answers", response_model=List[PlayersSlimSchema])

@@ -27,19 +27,24 @@ export interface Chain {
   back: Link[];
   /** Which side each handshake was added to, oldest first, so undo takes back the newest. */
   sides: Side[];
+  /** Players the chain may not go through, chosen with the pair. */
+  avoid: ChainPlayer[];
 }
 
 export type Side = 'start' | 'end';
 
-export type Refusal = 'already-in-chain' | 'never-teammates';
+export type Refusal = 'already-in-chain' | 'never-teammates' | 'avoided';
 
-export const newChain = (start: ChainPlayer, end: ChainPlayer): Chain => ({
+export const newChain = (start: ChainPlayer, end: ChainPlayer, avoid: ChainPlayer[] = []): Chain => ({
   start,
   end,
   links: [],
   back: [],
   sides: [],
+  avoid: avoid.filter((p) => p.player_id !== start.player_id && p.player_id !== end.player_id),
 });
+
+const avoided = (chain: Chain, playerId: number) => chain.avoid.some((p) => p.player_id === playerId);
 
 /** The Player the start side reaches so far. */
 export const last = (chain: Chain): ChainPlayer => chain.links[chain.links.length - 1]?.player ?? chain.start;
@@ -63,6 +68,7 @@ const inChain = (chain: Chain, playerId: number) =>
  */
 export const extend = (chain: Chain, player: ChainPlayer, via: Connection[]): Chain | Refusal => {
   if (isSolved(chain) || inChain(chain, player.player_id)) return 'already-in-chain';
+  if (avoided(chain, player.player_id)) return 'avoided';
   if (via.length === 0) return 'never-teammates';
   return { ...chain, links: [...chain.links, { player, via }], sides: [...chain.sides, 'start'] };
 };
@@ -71,6 +77,7 @@ export const extend = (chain: Chain, player: ChainPlayer, via: Connection[]): Ch
 export const extendBack = (chain: Chain, player: ChainPlayer, via: Connection[]): Chain | Refusal => {
   if (isSolved(chain) || inChain(chain, player.player_id) || player.player_id === chain.end.player_id)
     return 'already-in-chain';
+  if (avoided(chain, player.player_id)) return 'avoided';
   if (via.length === 0) return 'never-teammates';
   return { ...chain, back: [...chain.back, { player, via }], sides: [...chain.sides, 'end'] };
 };
@@ -101,3 +108,44 @@ export const undo = (chain: Chain): Chain => {
 /** How a finished chain compares with the shortest one (`shortest` handshakes). */
 export const verdict = (chain: Chain, shortest: number): 'shortest' | 'longer' =>
   steps(chain) <= shortest ? 'shortest' : 'longer';
+
+/** What a shared link holds: the pair, the Players to avoid, and (once solved) the route between. */
+export interface Shared {
+  from: number;
+  to: number;
+  avoid: number[];
+  /** The Players between start and end, in order; empty for a pair still to solve. */
+  route: number[];
+}
+
+const ids = (text: string | null) =>
+  (text ?? '')
+    .split(',')
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+/** The query string for a link to this chain: the pair and what to avoid, plus the route once solved. */
+export const shareQuery = (chain: Chain): string => {
+  const params = new URLSearchParams({ from: String(chain.start.player_id), to: String(chain.end.player_id) });
+  if (chain.avoid.length) params.set('avoid', chain.avoid.map((p) => p.player_id).join(','));
+  if (isSolved(chain))
+    params.set(
+      'route',
+      chain.links
+        .slice(0, -1)
+        .map((l) => l.player.player_id)
+        .join(',')
+    );
+  return params.toString().replace(/%2C/g, ',');
+};
+
+/** Reads a shared link back; null when it doesn't name a pair. */
+export const readShare = (params: URLSearchParams): Shared | null => {
+  const [from] = ids(params.get('from'));
+  const [to] = ids(params.get('to'));
+  if (!from || !to || from === to) return null;
+  return { from, to, avoid: ids(params.get('avoid')), route: params.has('route') ? ids(params.get('route')) : [] };
+};
+
+/** Was this shared link to a solved chain? (A direct handshake has an empty route, but a route param.) */
+export const isSharedSolution = (params: URLSearchParams) => params.has('route');

@@ -310,7 +310,71 @@
 
 .cards .row {
   grid-template-columns: 2.75rem minmax(0, 1fr);
+}
+
+/* Combos, "at least N": each card says how many it meets; tapping that opens which. */
+.card {
+  position: relative;
   border-bottom: 1px solid var(--line);
+}
+
+.card:has(.metToggle) .row {
+  padding-right: 6.5rem;
+}
+
+.metToggle {
+  position: absolute;
+  top: var(--space-2);
+  right: 0;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.metToggle:hover,
+.metToggle[aria-expanded='true'] {
+  border-color: var(--foil);
+}
+
+.metList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-3) calc(2.75rem + var(--space-4));
+  list-style: none;
+  font-size: var(--step--1);
+}
+
+.metList li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.hit {
+  color: var(--chalk);
+}
+
+.hit > span:first-child {
+  color: var(--foil);
+}
+
+.miss {
+  color: var(--chalk-dim);
+  text-decoration: line-through;
+  text-decoration-color: rgb(224 58 47 / 0.7);
+}
+
+.miss > span:first-child {
+  color: var(--card);
+  text-decoration: none;
 }
 
 /* Phones: the club and seasons go under the name. */
