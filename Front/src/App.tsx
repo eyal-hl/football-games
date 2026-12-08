@@ -9,6 +9,7 @@ import WhoAmIPage from './games/whoami/WhoAmIPage';
 import PlayersPage from './pages/PlayersPage';
 import CombosPage from './pages/CombosPage';
 import WhoFitsPage from './games/whofits/WhoFitsPage';
+import StatsPage from './pages/StatsPage';
 
 const TITLES: Record<string, string> = {
   '/grid': 'Grid',
@@ -18,6 +19,7 @@ const TITLES: Record<string, string> = {
   '/who-fits': 'Who fits?',
   '/players': 'Players',
   '/combos': 'Combos',
+  '/stats': 'Your stats',
 };
 
 /** Names the browser tab after the page, so tabs and history say where they lead. */
@@ -44,6 +46,7 @@ const App = () => (
         <Route path="/who-fits" element={<WhoFitsPage />} />
         <Route path="/players" element={<PlayersPage />} />
         <Route path="/combos" element={<CombosPage />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>

@@ -33,6 +33,9 @@ const TopBar = () => (
       <NavLink to="/combos" className={({ isActive }) => (isActive ? css.active : undefined)}>
         Combos
       </NavLink>
+      <NavLink to="/stats" className={({ isActive }) => (isActive ? css.active : undefined)}>
+        Your stats
+      </NavLink>
     </nav>
   </header>
 );

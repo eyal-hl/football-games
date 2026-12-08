@@ -6,6 +6,8 @@ import PlayerSearch from '../../components/PlayerSearch';
 import Sticker from '../../components/Sticker';
 import { spells } from '../chain/spells';
 import { Round, birthYearShown, clue, giveUp, guess, hiddenCount, newRound, score } from './whoAmI';
+import StatsLine from '../../components/StatsLine';
+import { useResult } from '../../components/useResult';
 import css from './WhoAmIPage.module.css';
 
 const POOL_KEY = 'whoAmIPool';
@@ -60,6 +62,7 @@ const WhoAmIPage = () => {
   };
 
   const playing = round?.state === 'playing';
+  const result = useResult('whoami', round?.answer, !!round && !playing, round?.state === 'won');
   const clubsSoFar = round ? round.clubs.slice(0, round.shown).map((c) => c.team) : [];
 
   return (
@@ -118,6 +121,7 @@ const WhoAmIPage = () => {
                 </>
               )}
               {round.state === 'lost' && <p className={css.plain}>It was {round.answer.name}.</p>}
+              <StatsLine game="whoami" stats={result} />
               {round.state === 'playing' && (
                 <>
                   <p className={css.plain}>{plural(round.clubs.length, 'club')} in this career.</p>

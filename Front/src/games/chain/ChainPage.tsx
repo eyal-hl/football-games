@@ -25,6 +25,8 @@ import {
   undo,
 } from './chain';
 import { POOLS } from '../../data/pools';
+import StatsLine from '../../components/StatsLine';
+import { useResult } from '../../components/useResult';
 import css from './ChainPage.module.css';
 
 const EASY_KEY = 'chainEasyMode';
@@ -171,6 +173,8 @@ const ChainPage = () => {
   const [customAvoid, setCustomAvoid] = useState<Player[]>([]);
   // A chain someone shared, solved: shown as theirs until you try the pair yourself.
   const [sharedSolution, setSharedSolution] = useState(false);
+  /** Counts pairs played, so playing the same pair again records a new game. */
+  const [round, setRound] = useState(0);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
   const customBox = useRef<HTMLDetailsElement>(null);
@@ -194,6 +198,7 @@ const ChainPage = () => {
     !customAvoid.some((a) => a.player_id === p.player_id) && setCustomAvoid([...customAvoid, p]);
 
   const start = (a: ChainPlayer, b: ChainPlayer, avoid: ChainPlayer[] = []) => {
+    setRound((n) => n + 1);
     setChain(newChain(a, b, avoid));
     setNote(null);
     setShortest(null);
@@ -355,6 +360,16 @@ const ChainPage = () => {
   const solved = chain ? isSolved(chain) : false;
   const best = shortest?.state === 'done' ? shortest.routes[0].length : null;
   const playing = chain !== null && !solved && shortest === null;
+
+  // A chain is over once the shortest is known: solved (a win if as short) or given up. Someone else's
+  // shared chain isn't yours, so it doesn't count.
+  const answeredNow = shortest?.state === 'done' || shortest?.state === 'none';
+  const result = useResult(
+    'chain',
+    chain?.start && chain.end ? `${chain.start.player_id}-${chain.end.player_id}-${round}` : null,
+    !!chain && answeredNow && !sharedSolution,
+    !!chain && solved && best !== null && steps(chain) <= best
+  );
 
   const verdict = () => {
     if (!chain || best === null) return '';
@@ -543,6 +558,7 @@ const ChainPage = () => {
               <h2 className={css.verdict}>
                 {sharedSolution ? `The shortest chain takes ${handshakes(best ?? 0)}.` : verdict()}
               </h2>
+              <StatsLine game="chain" stats={result} />
               <div className={css.routes}>
                 {shortest.routes.map((links, r) => (
                   <div key={links.map((l) => l.player.player_id).join('-')} className={css.route}>

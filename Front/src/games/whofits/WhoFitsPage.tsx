@@ -11,6 +11,8 @@ import Sheet from '../../components/Sheet';
 import Sticker from '../../components/Sticker';
 import { shareLink } from '../../components/share';
 import { FEWEST, MOST, Round, draw, giveUp, guess, livesLeft, newRound, toRef, wasFound } from './whoFits';
+import StatsLine from '../../components/StatsLine';
+import { useResult } from '../../components/useResult';
 import css from './WhoFitsPage.module.css';
 
 const COUNT_KEY = 'whoFitsCount';
@@ -142,6 +144,13 @@ const WhoFitsPage = () => {
   };
 
   const playing = round?.state === 'playing';
+  // A win: naming at least half of everyone who fits.
+  const result = useResult(
+    'whofits',
+    round?.answers,
+    round?.state === 'over',
+    !!round && round.found.length * 2 >= round.answers.length
+  );
 
   return (
     <div className={css.page}>
@@ -276,6 +285,7 @@ const WhoFitsPage = () => {
                   ? `Every one of them. All ${round.answers.length}.`
                   : `You named ${round.found.length} of ${plural(round.answers.length, 'player')}.`}
               </h2>
+              <StatsLine game="whofits" stats={result} />
               <ul className={css.everyone}>
                 {round.answers.map((p) => (
                   <li key={p.player_id}>

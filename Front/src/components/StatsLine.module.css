@@ -1,0 +1,19 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+}
+
+.streak {
+  font-weight: 700;
+  color: var(--foil);
+}
+
+.line a {
+  color: var(--chalk);
+  text-underline-offset: 3px;
+}

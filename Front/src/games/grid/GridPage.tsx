@@ -21,6 +21,8 @@ import {
   newlyFound,
   withAnswers,
 } from './gridBoard';
+import StatsLine from '../../components/StatsLine';
+import { useResult } from '../../components/useResult';
 import css from './GridPage.module.css';
 
 type Presets = Record<string, CriterionRef[]>;
@@ -112,6 +114,10 @@ const GridPage = () => {
       setFeedback({ kind: 'miss', player, where: targetName(board, target) });
     }
   };
+
+  // A board is over once every slot that can be filled is, or you give up.
+  const full = !!board?.answers && fillableCount(board) > 0 && filledCount(board) === fillableCount(board);
+  const result = useResult('grid', board?.rows, full || revealed !== null, full);
 
   const giveUp = () => {
     if (!board?.answers) return;
@@ -220,6 +226,7 @@ const GridPage = () => {
             {filledCount(board)} of {fillableCount(board)} slots filled
           </p>
         )}
+        <StatsLine game="grid" stats={result} />
       </div>
 
       {poolError && <p className={css.bad}>Couldn't load the Criteria. Check that the backend is running.</p>}
