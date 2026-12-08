@@ -63,6 +63,21 @@ export const addPlayer = (graph: Graph, player: NewPlayer, connections: MassConn
   return { nodes: [...graph.nodes, { id, name: player.name, img_ref: player.img_ref }], links, degree };
 };
 
+/** The graph without the Player `id` and their edges. Pure. */
+export const removePlayer = (graph: Graph, id: string): Graph => {
+  const degree = new Map(graph.degree);
+  degree.delete(id);
+  const others = new Set(
+    graph.links.flatMap((l) => (l.source === id ? [l.target] : l.target === id ? [l.source] : []))
+  );
+  others.forEach((o) => degree.set(o, (degree.get(o) ?? 1) - 1));
+  return {
+    nodes: graph.nodes.filter((n) => n.id !== id),
+    links: graph.links.filter((l) => l.source !== id && l.target !== id),
+    degree,
+  };
+};
+
 /**
  * Adds Players one after another, even when calls overlap, so each new Player is connected
  * to every Player added before it. `onChange` gets each new graph.
@@ -85,6 +100,15 @@ export class GraphBuilder {
         this.graph = addPlayer(this.graph, player, connections);
         this.onChange(this.graph);
       }
+    });
+    return this.queue;
+  }
+
+  /** Takes a Player off the page, after any adds still running. */
+  removePlayer(id: string): Promise<void> {
+    this.queue = this.queue.then(() => {
+      this.graph = removePlayer(this.graph, id);
+      this.onChange(this.graph);
     });
     return this.queue;
   }

@@ -153,6 +153,14 @@ const WhoAmIPage = () => {
 
           {round.misses.length > 0 && <p className={css.misses}>Not: {round.misses.map((m) => m.name).join(', ')}</p>}
 
+          {!playing && (
+            <div className={css.actions}>
+              <button type="button" className={css.primary} onClick={() => next()}>
+                Next player
+              </button>
+            </div>
+          )}
+
           {playing && (
             <div className={css.controls}>
               <PlayerSearch

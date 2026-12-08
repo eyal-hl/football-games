@@ -127,13 +127,26 @@ const ChainPage = () => {
   const [note, setNote] = useState<Note>(null);
   const [shortest, setShortest] = useState<Shortest | null>(null);
   const [customFrom, setCustomFrom] = useState<Player | null>(null);
+  const [customTo, setCustomTo] = useState<Player | null>(null);
   const [easy, setEasy] = useState(() => localStorage.getItem(EASY_KEY) === '1');
   const [poolSize, setPoolSize] = useState(() => Number(localStorage.getItem(POOL_KEY)) || POOLS[0].size);
   const strandEnd = useRef<HTMLLIElement>(null);
+  const answer = useRef<HTMLElement>(null);
 
   const toggleEasy = (on: boolean) => {
     setEasy(on);
     localStorage.setItem(EASY_KEY, on ? '1' : '0');
+  };
+
+  /** Either end of a chosen pair, in any order; the chain starts once both are picked. */
+  const pickCustom = (from: Player | null, to: Player | null) => {
+    setCustomFrom(from);
+    setCustomTo(to);
+    if (from && to && from.player_id !== to.player_id) {
+      start(from, to);
+      setCustomFrom(null);
+      setCustomTo(null);
+    }
   };
 
   const start = (a: ChainPlayer, b: ChainPlayer) => {
@@ -170,6 +183,12 @@ const ChainPage = () => {
   useEffect(() => {
     if (length > 0) strandEnd.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [length]);
+
+  // Bring the verdict into view once the shortest chain is in, so it isn't missed below the strand.
+  const answered = shortest?.state === 'done' || shortest?.state === 'none';
+  useEffect(() => {
+    if (answered) answer.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [answered]);
 
   const reveal = (c: Chain) => {
     setShortest({ state: 'loading' });
@@ -282,11 +301,17 @@ const ChainPage = () => {
           <details className={css.custom}>
             <summary>Choose your own pair</summary>
             <div className={css.customBody}>
-              <PlayerSearch label="From" placeholder="First player" onPick={setCustomFrom} />
               <PlayerSearch
-                label={customFrom ? `From ${customFrom.name} to` : 'To'}
+                label="From"
+                placeholder="First player"
+                onPick={(p) => pickCustom(p, customTo)}
+                hint={customFrom ? `From ${customFrom.name}` : undefined}
+              />
+              <PlayerSearch
+                label="To"
                 placeholder="Second player"
-                onPick={(p) => customFrom && p.player_id !== customFrom.player_id && start(customFrom, p)}
+                onPick={(p) => pickCustom(customFrom, p)}
+                hint={customTo ? `To ${customTo.name}` : undefined}
               />
             </div>
           </details>
@@ -355,7 +380,7 @@ const ChainPage = () => {
       )}
 
       {chain && shortest && (
-        <section className={css.answer} aria-label="Shortest chain">
+        <section className={css.answer} aria-label="Shortest chain" ref={answer}>
           {shortest.state === 'loading' && <p className={css.muted}>Finding the shortest chain…</p>}
           {shortest.state === 'none' && (
             <p className={css.muted}>No chain links these two in the data we have. Try another pair.</p>

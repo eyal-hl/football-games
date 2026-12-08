@@ -35,7 +35,8 @@
 }
 
 .secondary {
-  padding: var(--space-2) var(--space-3);
+  height: var(--control-h);
+  padding: 0 var(--space-4);
   font-weight: 650;
   color: var(--chalk);
   background: transparent;
@@ -90,8 +91,18 @@
   position: relative;
   min-height: 28rem;
   background:
-    radial-gradient(circle at 50% 50%, transparent 0 7.5rem, var(--line) 7.5rem calc(7.5rem + 1px), transparent calc(7.5rem + 1px)),
-    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 0 7.5rem,
+      var(--line) 7.5rem calc(7.5rem + 1px),
+      transparent calc(7.5rem + 1px)
+    ),
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 0.5px),
+      var(--line) calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    ),
     var(--turf-deep);
   overflow: hidden;
 }
@@ -106,10 +117,42 @@
   color: var(--chalk-dim);
 }
 
-.empty p {
-  max-width: 22rem;
-  padding: var(--space-3) var(--space-4);
+.emptyCard {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 24rem;
+  padding: var(--space-4);
   background: var(--turf-deep);
+}
+
+.tryLabel {
+  font-size: var(--step--1);
+}
+
+.examples {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.example {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--chalk);
+  background: transparent;
+  border: 1px dashed var(--chalk-dim);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.example:hover:not(:disabled) {
+  border-style: solid;
+  background: rgb(255 255 255 / 0.06);
 }
 
 @media (max-width: 52rem) {
@@ -126,4 +169,29 @@
   .stage {
     min-height: 70dvh;
   }
+}
+
+.selectedHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.textButton {
+  min-height: 2.75rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--chalk-dim);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:hover {
+  color: var(--chalk);
 }

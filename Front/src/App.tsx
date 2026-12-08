@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import TopBar from './components/TopBar';
 import Home from './pages/Home';
 import GridPage from './games/grid/GridPage';
@@ -8,8 +9,28 @@ import WhoAmIPage from './games/whoami/WhoAmIPage';
 import PlayersPage from './pages/PlayersPage';
 import CombosPage from './pages/CombosPage';
 
+const TITLES: Record<string, string> = {
+  '/grid': 'Grid',
+  '/connections': 'Connections',
+  '/chain': 'Chain',
+  '/who-am-i': 'Who am I?',
+  '/players': 'Players',
+  '/combos': 'Combos',
+};
+
+/** Names the browser tab after the page, so tabs and history say where they lead. */
+const PageTitle = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const page = TITLES[pathname];
+    document.title = page ? `${page} · Football Explorer` : 'Football Explorer';
+  }, [pathname]);
+  return null;
+};
+
 const App = () => (
   <BrowserRouter>
+    <PageTitle />
     <TopBar />
     <main id="main">
       <Routes>

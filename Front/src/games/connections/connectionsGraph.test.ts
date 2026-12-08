@@ -67,6 +67,20 @@ describe('GraphBuilder', () => {
   });
 });
 
+describe('removePlayer', () => {
+  it('drops the Player, their edges, and the degree they gave others', async () => {
+    let graph = emptyGraph();
+    const builder = new GraphBuilder(inMemory, (g) => (graph = g));
+    await builder.addPlayers([player(1), player(2), player(3)]);
+    expect(graph.degree.get('1')).toBe(2);
+    await builder.removePlayer('3');
+    expect(graph.nodes.map((n) => n.id)).toEqual(['1', '2']);
+    expect(graph.links).toHaveLength(2);
+    expect(graph.degree.get('1')).toBe(1);
+    expect(graph.degree.has('3')).toBe(false);
+  });
+});
+
 describe('curvature', () => {
   it('alternates sides and grows with each extra shared Team', () => {
     expect([0, 1, 2, 3].map(curvature)).toEqual([0, -0.4, 0.4, -0.8]);

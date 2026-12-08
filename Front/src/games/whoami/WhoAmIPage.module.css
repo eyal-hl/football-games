@@ -188,6 +188,22 @@
   cursor: default;
 }
 
+.primary {
+  height: var(--control-h);
+  padding: 0 var(--space-5);
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--foil);
+  border: 0;
+  border-radius: var(--slot-radius);
+  cursor: pointer;
+}
+
+.primary:hover {
+  background: #f3cd57;
+}
+
 .textButton {
   min-height: 2.75rem;
   padding: 0;

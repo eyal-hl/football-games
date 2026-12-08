@@ -123,7 +123,7 @@ const CriterionPicker = ({ label, placeholder, kinds, onPick, value, onClear }: 
               aria-selected={i === active}
               className={look.option}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
+              onMouseMove={() => i !== active && setActive(i)}
               onClick={() => pick(c)}
             >
               {c.image ? (

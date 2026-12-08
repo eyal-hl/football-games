@@ -167,6 +167,7 @@ const GridPage = () => {
             onPick={onGuess}
             hint={board && <>Guessing for {targetName(board, target)}</>}
             context={board ? <>Guessing for {targetName(board, target)}</> : undefined}
+            focusOn={target}
           />
         )}
         <label className={css.field}>
@@ -242,15 +243,19 @@ const GridPage = () => {
               >
                 Whole board
               </button>
-              {board.cols.map((col) => (
-                <div role="columnheader" key={`c-${col.type}-${col.code}`} className={css.head}>
+              {board.cols.map((col, c) => (
+                <div
+                  role="columnheader"
+                  key={`c-${col.type}-${col.code}`}
+                  className={`${css.head} ${selected?.[1] === c ? css.hot : ''}`}
+                >
                   <CriterionBadge criterion={col} />
                 </div>
               ))}
             </div>
             {board.rows.map((row, r) => (
               <div role="row" className={css.row} key={`r-${row.type}-${row.code}`}>
-                <div role="rowheader" className={css.head}>
+                <div role="rowheader" className={`${css.head} ${selected?.[0] === r ? css.hot : ''}`}>
                   <CriterionBadge criterion={row} />
                 </div>
                 {board.cols.map((col, c) => {
@@ -277,6 +282,7 @@ const GridPage = () => {
                         isComplete(board, r, c) ? css.complete : '',
                         shown ? css.given : '',
                       ].join(' ')}
+                      disabled={total === 0}
                       onClick={() => (revealed ? total && openReveal(r, c) : setTarget(target === key ? 'all' : key))}
                     >
                       {total === null && <span className={css.count}>…</span>}
@@ -349,10 +355,13 @@ const GridPage = () => {
                 <ul>
                   {reveal.players.map((p) => (
                     <li key={p.player_id}>
-                      <button type="button" className={css.link} onClick={() => setCareer(p)}>
-                        {p.name}
+                      <button type="button" className={css.revealRow} onClick={() => setCareer(p)}>
+                        <img src={p.img_ref} alt="" loading="lazy" />
+                        <span>
+                          <span className={css.revealName}>{p.name}</span>
+                          {foundIds.has(p.player_id) && <span className={css.yours}>You found this one</span>}
+                        </span>
                       </button>
-                      {foundIds.has(p.player_id) && <span className={css.yours}> · you found this one</span>}
                     </li>
                   ))}
                 </ul>

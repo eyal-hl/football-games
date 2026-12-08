@@ -88,7 +88,7 @@ const GraphCanvas = ({ graph, selectedId, onSelect }: GraphCanvasProps) => {
     }
     ctx.restore();
 
-    const fontSize = Math.max(11 / scale, 4);
+    const fontSize = Math.max(13 / scale, 4);
     ctx.font = `800 ${fontSize}px "Archivo Variable", sans-serif`;
     // Canvas has no font-stretch shorthand in all browsers; fontStretch is set where supported.
     (ctx as CanvasRenderingContext2D & { fontStretch?: string }).fontStretch = 'condensed';

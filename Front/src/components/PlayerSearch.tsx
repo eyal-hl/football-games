@@ -16,6 +16,8 @@ interface PlayerSearchProps {
   results?: 'dropdown' | 'inline';
   /** What the search is for, at the top of the phone sheet, where the game itself is out of sight. */
   context?: React.ReactNode;
+  /** When this changes, the field takes the focus (wide screens only), e.g. after picking a Grid slot. */
+  focusOn?: unknown;
 }
 
 const MIN_CHARS = 2;
@@ -160,7 +162,8 @@ const Field = ({ label, placeholder, onPick, layout, inputRef, refocus = true, h
               aria-selected={i === active}
               className={css.option}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
+              // Move, not enter: a list opening under a still pointer mustn't steal the keyboard's choice.
+              onMouseMove={() => i !== active && setActive(i)}
               onClick={() => pick(p)}
             >
               <img src={p.img_ref} alt="" className={css.face} loading="lazy" />
@@ -179,17 +182,32 @@ const Field = ({ label, placeholder, onPick, layout, inputRef, refocus = true, h
  * full-screen search sheet, field at the top and results below it, so the keyboard and the results
  * never cover the game; picking closes the sheet so the result can be seen landing.
  */
-const PlayerSearch = ({ label, placeholder, onPick, hint, results = 'dropdown', context }: PlayerSearchProps) => {
+const PlayerSearch = ({
+  label,
+  placeholder,
+  onPick,
+  hint,
+  results = 'dropdown',
+  context,
+  focusOn,
+}: PlayerSearchProps) => {
   const phone = usePhone();
   const dialog = useRef<HTMLDialogElement>(null);
   const sheetInput = useRef<HTMLInputElement>(null);
+  const deskInput = useRef<HTMLInputElement>(null);
+  const firstFocus = useRef(true);
+  useEffect(() => {
+    // Not on the first render: the page shouldn't grab the focus as it loads.
+    if (firstFocus.current) firstFocus.current = false;
+    else if (!phone) deskInput.current?.focus();
+  }, [focusOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // Remounting the field after the sheet closes clears it; not on open, which would drop the focus.
   const [closes, setCloses] = useState(0);
 
   if (!phone) {
     return (
       <div className={css.search}>
-        <Field label={label} placeholder={placeholder} onPick={onPick} layout={results} />
+        <Field label={label} placeholder={placeholder} onPick={onPick} layout={results} inputRef={deskInput} />
         {hint && <div className={css.hint}>{hint}</div>}
       </div>
     );
