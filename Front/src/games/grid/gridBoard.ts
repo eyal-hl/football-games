@@ -25,7 +25,7 @@ export interface Board {
 export const cellKey = (row: number, col: number): Target => `${row}-${col}`;
 
 /** Kinds a Player has only one of: two of the same kind can never share an Answer. */
-const SINGLE_VALUED: Criterion['type'][] = ['nationality', 'decade'];
+const SINGLE_VALUED: Criterion['type'][] = ['nationality', 'decade', 'national'];
 
 /**
  * A new board with Criteria drawn at random from `pool`. Rows never use a Nationality or a birth

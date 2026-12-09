@@ -20,6 +20,8 @@ const READS: Record<Criterion['type'], string> = {
   position: 'Played as',
   number: 'Wore',
   decade: 'Born in the',
+  award: 'Won',
+  national: 'Played for',
 };
 
 const toRef = (text: string): CriterionRef | null => {
@@ -36,6 +38,7 @@ const EXAMPLES: { label: string; refs: string[] }[] = [
     label: 'Argentines who won the Champions League',
     refs: ['nationality:Argentina', 'title:uefa_champions_league_winner'],
   },
+  { label: 'World Cup winners who played for Real Madrid', refs: ['award:world_cup', 'team:real_madrid'] },
   { label: 'Teammates of both Messi and Ronaldo', refs: ['player:28003', 'player:8198'] },
 ];
 
@@ -215,7 +218,18 @@ const CombosPage = () => {
               : 'A club, league, title, manager, country, position, shirt number or birth decade'
           }
           placeholder="e.g. Chelsea, Zidane, #10, 1980s"
-          kinds={['team', 'league', 'title', 'manager', 'nationality', 'position', 'number', 'decade']}
+          kinds={[
+            'team',
+            'league',
+            'title',
+            'award',
+            'manager',
+            'national',
+            'nationality',
+            'position',
+            'number',
+            'decade',
+          ]}
           onPick={(c) => add(fromRef(c))}
         />
         <PlayerSearch

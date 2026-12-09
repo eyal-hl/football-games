@@ -155,6 +155,38 @@
     {
       "type": "decade",
       "code": "1990"
+    },
+    {
+      "type": "award",
+      "code": "world_cup"
+    },
+    {
+      "type": "award",
+      "code": "euros"
+    },
+    {
+      "type": "award",
+      "code": "copa_america"
+    },
+    {
+      "type": "award",
+      "code": "ballon_dor"
+    },
+    {
+      "type": "national",
+      "code": "brasilien"
+    },
+    {
+      "type": "national",
+      "code": "england"
+    },
+    {
+      "type": "national",
+      "code": "frankreich"
+    },
+    {
+      "type": "national",
+      "code": "spanien"
     }
   ],
   "Ligat haal": [

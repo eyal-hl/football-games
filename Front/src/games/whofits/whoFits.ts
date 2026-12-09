@@ -65,7 +65,7 @@ export const livesLeft = (round: Round): number => MAX_MISSES - round.misses.len
 export const wasFound = (round: Round, playerId: number): boolean => has(round.found, playerId);
 
 /** Kinds a Player has only one of: two of them can never both hold. */
-const SINGLE_VALUED: Criterion['type'][] = ['nationality', 'decade'];
+const SINGLE_VALUED: Criterion['type'][] = ['nationality', 'decade', 'national'];
 
 /** `count` Criteria at random from `pool`, at most one of the kinds a Player has only one of. */
 export const draw = (pool: Criterion[], count: number, random = Math.random): Criterion[] => {

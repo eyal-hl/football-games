@@ -30,9 +30,10 @@ from services.player_team import POSITION_GROUPS
 from services.players import best_known_first
 from services.teammates import teammates_of
 
-KINDS = ("nationality", "team", "league", "title", "manager", "player", "position", "number", "decade")
+KINDS = ("nationality", "team", "league", "title", "manager", "player", "position", "number", "decade", "award",
+         "national")
 # A Player has only one of these, so two different ones can never share an Answer.
-SINGLE_VALUED = ("nationality", "decade")
+SINGLE_VALUED = ("nationality", "decade", "national")
 NUMBERS = range(1, 100)
 DECADES = range(1950, 2010, 10)
 _SPECIAL_KIND = {"league_winner": "title", "cup_winner": "title", "manager": "manager"}
@@ -40,6 +41,32 @@ _FLAGS: Dict[str, str] = json.loads(
     (pathlib.Path(__file__).parent.parent / "data" / "flags.json").read_text(encoding="utf-8"))
 
 Ref = Tuple[str, str]
+
+# Individual awards and international trophies, read from Players' achievements pages (playerHonour): the
+# code, the name shown, and the Transfermarkt honour ids that count. Only Players whose page was read have them.
+AWARDS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
+    "ballon_dor": ("Ballon d'Or", ("titel/676",)),
+    "the_best": ("The Best FIFA Men's Player", ("titel/195",)),
+    "uefa_best_player": ("UEFA Best Player in Europe", ("titel/152",)),
+    "golden_boot": ("European Golden Shoe", ("titel/207",)),
+    "golden_boy": ("Golden Boy", ("titel/1348",)),
+    "african_footballer": ("African Footballer of the Year", ("titel/164",)),
+    "world_cup": ("World Cup winner", ("erfolge/101",)),
+    "euros": ("European champion", ("erfolge/102",)),
+    "copa_america": ("Copa América winner", ("erfolge/106",)),
+    "africa_cup": ("Africa Cup of Nations winner", ("erfolge/105",)),
+    "asian_cup": ("Asian Cup winner", ("erfolge/104",)),
+    "gold_cup": ("Gold Cup winner", ("erfolge/107",)),
+    "club_world_cup": ("Club World Cup winner", ("erfolge/318",)),
+    "olympic_medal": ("Olympic medal", ("erfolge/451",)),
+}
+# A national team needs this many capped Players to be offered in the pickers.
+NATIONAL_FEWEST = 5
+
+
+def _award_image(honour: str) -> str:
+    folder, number = honour.split("/", 1)
+    return f"https://tmssl.akamaized.net/images/{folder}/verybigquad/{number}.png"
 
 
 class InvalidCriterion(ValueError):
@@ -75,13 +102,21 @@ async def catalogue(session: AsyncSession) -> List[Criterion]:
     teams = await session.scalars(select(TeamModel.team_id))
     leagues = await session.scalars(select(LeagueModel.league_id))
     specials = await session.execute(select(SpecialsModel.type, SpecialsModel.special_id))
+    nationals = await session.scalars(  # senior teams only: B teams (England B) aren't offered
+        select(PlayerModel.national_team).where(PlayerModel.national_team.is_not(None),
+                                                ~PlayerModel.national_name.like("% B"),
+                                                ~PlayerModel.national_team.like("%olympia%"))
+        .group_by(PlayerModel.national_team).having(func.count() >= NATIONAL_FEWEST)
+        .order_by(func.min(PlayerModel.national_name)))
     refs = ([("position", p) for p in POSITION_GROUPS]
             + [("number", str(n)) for n in NUMBERS]
             + [("decade", str(d)) for d in DECADES]
             + [("nationality", n) for n in sorted(nationalities.all())]
             + [("league", code) for code in leagues.all()]
             + [("team", code) for code in teams.all()]
-            + [(_SPECIAL_KIND[t], code) for t, code in specials.all() if t in _SPECIAL_KIND])
+            + [(_SPECIAL_KIND[t], code) for t, code in specials.all() if t in _SPECIAL_KIND]
+            + [("award", code) for code in AWARDS]
+            + [("national", code) for code in nationals.all()])
     return await resolve(session, refs)
 
 
@@ -146,10 +181,16 @@ async def held_by(session: AsyncSession, player_id: int, kind: str) -> List[Held
         select(SpecialsModel.special_id, SpecialsModel.type, pt.year)
         .join(SpecialTeamModel, SpecialTeamModel.special_id == SpecialsModel.special_id)
         .join(pt, and_(pt.team_id == SpecialTeamModel.team_id, pt.year == SpecialTeamModel.year))
-        .where(pt.player_id == player_id)
-        .order_by(pt.year))).all()
+        .where(pt.player_id == player_id))).all()
+    if kind == "title":  # titles won where we have no Squad (abroad), from the achievements page
+        ph, sh = PlayerHonourModel, SpecialHonourModel
+        rows += (await session.execute(
+            select(SpecialsModel.special_id, SpecialsModel.type, ph.year)
+            .join(sh, sh.special_id == SpecialsModel.special_id)
+            .join(ph, ph.honour == sh.honour)
+            .where(ph.player_id == player_id))).all()
     years: Dict[str, List[int]] = {}
-    for code, special_type, year in rows:
+    for code, special_type, year in sorted(rows, key=lambda r: r[2] or 0):
         if _SPECIAL_KIND.get(special_type) == kind and year not in years.setdefault(code, []):
             years[code].append(year)
     if not years:
@@ -242,6 +283,12 @@ def _satisfying(ref: Ref) -> Select:
             start = int(code)
             return select(PlayerModel.player_id).where(PlayerModel.birth_date >= date(start, 1, 1),
                                                        PlayerModel.birth_date < date(start + 10, 1, 1))
+        case "award":
+            if code not in AWARDS:
+                raise InvalidCriterion(f"Unknown award {code!r}")
+            return select(PlayerHonourModel.player_id).where(PlayerHonourModel.honour.in_(AWARDS[code][1]))
+        case "national":
+            return select(PlayerModel.player_id).where(PlayerModel.national_team == code, PlayerModel.caps > 0)
         case "player":
             if not code.isdigit():
                 raise InvalidCriterion(f"Player code must be a player_id, got {code!r}")
@@ -296,6 +343,16 @@ async def _lookup(session: AsyncSession, refs: List[Ref]) -> Dict[Ref, Criterion
             kind = _SPECIAL_KIND.get(s.type)
             if kind and s.special_id in codes[kind]:
                 add(kind, s.special_id, s.name, s.img_ref)
+    for code in codes["award"]:
+        if code in AWARDS:
+            name, honours = AWARDS[code]
+            add("award", code, name, _award_image(honours[0]))
+    if codes["national"]:
+        names = await session.execute(
+            select(PlayerModel.national_team, func.min(PlayerModel.national_name))
+            .where(PlayerModel.national_team.in_(codes["national"])).group_by(PlayerModel.national_team))
+        for code, name in names.all():
+            add("national", code, name, _FLAGS.get(name))
     player_ids = [int(c) for c in codes["player"] if c.isdigit()]
     if player_ids:
         for p in await session.scalars(select(PlayerModel).where(PlayerModel.player_id.in_(player_ids))):

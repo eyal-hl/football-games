@@ -234,7 +234,18 @@ const WhoFitsPage = () => {
               <CriterionPicker
                 label={custom.length ? 'And another' : 'A club, league, title, manager, country…'}
                 placeholder="e.g. Chelsea, Zidane, #10, 1980s"
-                kinds={['team', 'league', 'title', 'manager', 'nationality', 'position', 'number', 'decade']}
+                kinds={[
+                  'team',
+                  'league',
+                  'title',
+                  'award',
+                  'manager',
+                  'national',
+                  'nationality',
+                  'position',
+                  'number',
+                  'decade',
+                ]}
                 onPick={addCustom}
               />
               <PlayerSearch label="Or someone they played with" placeholder="e.g. Pirlo" onPick={addTeammate} />

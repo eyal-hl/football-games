@@ -69,6 +69,13 @@ async def session():
         for pid in (2, 5):
             (await s.get(PlayerModel, pid)).honours_known = 1
         s.add(PlayerHonourModel(player_id=5, honour="erfolge/9", year=2013, team_id="", name="Cup winner"))
+        # World Cup winners 1 and 3; Argentina internationals 1, 2 and 6, Spain 3.
+        for pid in (1, 3):
+            s.add(PlayerHonourModel(player_id=pid, honour="erfolge/101", year=2014, team_id="", name="World Cup winner"))
+        for pid, team, name, caps in ((1, "argentinien", "Argentina", 10), (2, "argentinien", "Argentina", 3),
+                                      (6, "argentinien", "Argentina", 1), (3, "spanien", "Spain", 40)):
+            player = await s.get(PlayerModel, pid)
+            player.national_team, player.national_name, player.caps = team, name, caps
         await s.commit()
         yield s
     await engine.dispose()

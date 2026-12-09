@@ -19,3 +19,7 @@ class PlayerModel(SQLModel):
     fame: Mapped[int] = mapped_column("fame", default=0)
     # 1 once the scraper has read their achievements page into playerHonour (even if they won nothing).
     honours_known: Mapped[int] = mapped_column("honours_known", default=0)
+    # Their senior national team (Transfermarkt slug, e.g. 'argentinien', and name) and caps, from the same scrape.
+    national_team: Mapped[Optional[str]] = mapped_column("national_team", default=None)
+    national_name: Mapped[Optional[str]] = mapped_column("national_name", default=None)
+    caps: Mapped[Optional[int]] = mapped_column("caps", default=None)

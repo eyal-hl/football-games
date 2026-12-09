@@ -16,6 +16,8 @@ const KIND_NAME: Record<Criterion['type'], string> = {
   position: 'Position',
   number: 'Shirt number',
   decade: 'Born',
+  award: 'Award',
+  national: 'National team',
 };
 
 interface CriterionPickerProps {
