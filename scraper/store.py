@@ -108,7 +108,19 @@ HONOUR_POINTS = {
     "titel/207": 6000,    # European Golden Boot
     "erfolge/101": 30000,  # World Cup
     "erfolge/4": 8000,    # Champions League
+    "erfolge/55": 8000,   # European Cup, the Champions League before 1992
+    "erfolge/102": 15000,  # European Championship
     "erfolge/106": 6000,  # Copa America
+    "erfolge/105": 4000,  # Africa Cup of Nations
+    "erfolge/104": 2000,  # Asian Cup
+    "erfolge/107": 2000,  # Gold Cup
+    "erfolge/155": 4000,  # Copa Libertadores
+    "erfolge/7": 2000, "erfolge/264": 2000,  # UEFA Cup / Europa League
+    "erfolge/53": 2000,   # Cup Winners' Cup
+    "titel/164": 10000,   # African Footballer of the Year
+    "titel/1348": 3000,   # Golden Boy
+    "titel/5": 1500,      # a League's top scorer
+    "titel/4": 1500,      # a country's Footballer of the Year
     "erfolge/10": 4000, "erfolge/11": 4000, "erfolge/12": 4000, "erfolge/13": 4000, "erfolge/14": 4000,  # big five Leagues
 }
 # Honours Transfermarkt shows with a shared image, matched by name instead.
@@ -119,6 +131,8 @@ HONOUR_POINTS_BY_NAME = {
     "African Footballer of the Year": 10000,
 }
 HONOUR_DEFAULT_POINTS = 300
+# Each senior international cap: a long international career marks a name (Maradona 90 caps, Maldini 126).
+CAP_POINTS = 150
 
 _honour_case = ("CASE " + " ".join(f"WHEN h.honour = '{k}' THEN {v}" for k, v in HONOUR_POINTS.items())
                 + " " + " ".join(f"WHEN h.name = '{k}' THEN {v}" for k, v in HONOUR_POINTS_BY_NAME.items())
@@ -128,7 +142,7 @@ _honour_case = ("CASE " + " ".join(f"WHEN h.honour = '{k}' THEN {v}" for k, v in
 # EUR 180m peak is 180000), and a career score. Market values only exist from about 2004, so the career
 # score is what ranks older Players: half of their Seasons (3000 each in the big five Leagues, 1000
 # elsewhere, in a first-team shirt 1-23, or any Season before shirt numbers were recorded), plus points for
-# their honours (HONOUR_POINTS). Seasons alone keep a long solid career (Milner: ~34500) below real stars;
+# their honours (HONOUR_POINTS) and caps (CAP_POINTS). Seasons alone keep a long solid career (Milner: ~34500) below real stars;
 # honours lift the greats (Maradona's World Cup, Maldini's Champions Leagues).
 FAME_SQL = f"""
 UPDATE players SET fame = MAX(COALESCE(peak_value, 0) / 1000, COALESCE((
@@ -138,14 +152,18 @@ UPDATE players SET fame = MAX(COALESCE(peak_value, 0) / 1000, COALESCE((
     FROM playerTeam pt
     LEFT JOIN teamSeason ts ON ts.team_id = pt.team_id AND ts.year = pt.year
     WHERE pt.player_id = players.player_id), 0) / 2 + COALESCE((
-    SELECT SUM({_honour_case}) FROM playerHonour h WHERE h.player_id = players.player_id), 0))
+    SELECT SUM({_honour_case}) FROM playerHonour h WHERE h.player_id = players.player_id), 0)
+    + COALESCE(caps, 0) * {CAP_POINTS})
 """
 
 # Title Specials that aren't Leagues (whose honour id comes from their trophy image): the Transfermarkt
 # trophy ids each one covers. The UEFA Cup and the Europa League are one competition.
 CUP_HONOURS = {
-    "uefa_champions_league_winner": ("erfolge/4",),
+    "uefa_champions_league_winner": ("erfolge/4", "erfolge/55"),
     "europa_league_winner": ("erfolge/7", "erfolge/264"),
+    "uefa_europa_conference_league_winner": ("erfolge/856",),
+    "copa_libertadores_winner": ("erfolge/155",),
+    "copa_sudamericana_winner": ("erfolge/154",),
 }
 
 # Market values start in about 2004; Players in a first-team shirt in a scraped League since then can have one.
