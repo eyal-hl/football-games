@@ -36,7 +36,18 @@ export interface HistoryEntry {
 
 /** How a Preset names a Criterion. The backend turns these into full Criteria. */
 export interface CriterionRef {
-  type: 'nationality' | 'team' | 'league' | 'title' | 'manager' | 'player' | 'position' | 'number' | 'decade' | 'award' | 'national';
+  type:
+    | 'nationality'
+    | 'team'
+    | 'league'
+    | 'title'
+    | 'manager'
+    | 'player'
+    | 'position'
+    | 'number'
+    | 'decade'
+    | 'award'
+    | 'national';
   code: string;
 }
 
@@ -102,6 +113,11 @@ export interface Held {
 export interface Profile {
   player: Player & { nationality: string | null };
   titles: Held[];
+  /** Individual awards and international trophies. Their years aren't shown: Transfermarkt dates them unevenly. */
+  awards: Held[];
+  /** Their senior national team, if they were capped. */
+  national: Criterion | null;
+  caps: number | null;
   managers: Held[];
   teammates: Player[];
 }

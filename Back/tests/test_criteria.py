@@ -72,3 +72,8 @@ async def test_a_player_has_one_national_team(session):
 async def test_a_title_won_abroad_still_shows_on_the_players_page(session):
     titles = await criteria.held_by(session, 5, "title")
     assert [h.criterion.code for h in titles] == ["cup"]
+
+
+async def test_a_player_holds_their_awards(session):
+    assert [(h.criterion.code, h.years) for h in await criteria.held_by(session, 1, "award")] == [("world_cup", [2014])]
+    assert await criteria.held_by(session, 2, "award") == []

@@ -172,27 +172,35 @@ class Held(BaseModel):
 
 
 async def held_by(session: AsyncSession, player_id: int, kind: str) -> List[Held]:
-    """The titles (kind 'title') or managers (kind 'manager') one Player satisfies, by the same rule as
-    `matching`, with the Seasons of the Squads that earned them; most Seasons first."""
-    if kind not in ("title", "manager"):
-        raise InvalidCriterion(f"held_by covers titles and managers, not {kind!r}")
-    pt = PlayerTeamModel
-    rows = (await session.execute(
-        select(SpecialsModel.special_id, SpecialsModel.type, pt.year)
-        .join(SpecialTeamModel, SpecialTeamModel.special_id == SpecialsModel.special_id)
-        .join(pt, and_(pt.team_id == SpecialTeamModel.team_id, pt.year == SpecialTeamModel.year))
-        .where(pt.player_id == player_id))).all()
-    if kind == "title":  # titles won where we have no Squad (abroad), from the achievements page
-        ph, sh = PlayerHonourModel, SpecialHonourModel
-        rows += (await session.execute(
-            select(SpecialsModel.special_id, SpecialsModel.type, ph.year)
-            .join(sh, sh.special_id == SpecialsModel.special_id)
-            .join(ph, ph.honour == sh.honour)
-            .where(ph.player_id == player_id))).all()
-    years: Dict[str, List[int]] = {}
-    for code, special_type, year in sorted(rows, key=lambda r: r[2] or 0):
-        if _SPECIAL_KIND.get(special_type) == kind and year not in years.setdefault(code, []):
-            years[code].append(year)
+    """The titles, managers or awards one Player satisfies, by the same rule as `matching`, with the Seasons
+    they were won in (or, for a manager, spent together); most Seasons first."""
+    if kind not in ("title", "manager", "award"):
+        raise InvalidCriterion(f"held_by covers titles, managers and awards, not {kind!r}")
+    pt, ph, sh = PlayerTeamModel, PlayerHonourModel, SpecialHonourModel
+    by_squad: Dict[str, List[int]] = {}
+    by_page: Dict[str, List[int]] = {}  # from the achievements page, which knows better where we have it
+    if kind in ("title", "manager"):
+        rows = (await session.execute(
+            select(SpecialsModel.special_id, SpecialsModel.type, pt.year)
+            .join(SpecialTeamModel, SpecialTeamModel.special_id == SpecialsModel.special_id)
+            .join(pt, and_(pt.team_id == SpecialTeamModel.team_id, pt.year == SpecialTeamModel.year))
+            .where(pt.player_id == player_id))).all()
+        for code, special_type, year in rows:
+            if _SPECIAL_KIND.get(special_type) == kind:
+                by_squad.setdefault(code, []).append(year)
+    if kind == "title":
+        rows = (await session.execute(
+            select(sh.special_id, ph.year).join(ph, ph.honour == sh.honour).where(ph.player_id == player_id))).all()
+        for code, year in rows:
+            by_page.setdefault(code, []).append(year)
+    if kind == "award":
+        honour_award = {h: code for code, (_, honours) in AWARDS.items() for h in honours}
+        rows = (await session.execute(select(ph.honour, ph.year).where(
+            ph.player_id == player_id, ph.honour.in_(list(honour_award))))).all()
+        for honour, year in rows:
+            by_page.setdefault(honour_award[honour], []).append(year)
+    years = {code: sorted({y for y in found if y is not None})
+             for code, found in {**by_squad, **by_page}.items()}
     if not years:
         return []
     refs = [(kind, code) for code in years]

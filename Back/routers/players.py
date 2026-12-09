@@ -39,6 +39,9 @@ class ProfileSchema(BaseModel):
     Their career, club by club, is GET /player_teams/team_history/{player_id}."""
     player: PlayerSchema
     titles: List[criteria.Held]
+    awards: List[criteria.Held]
+    national: Optional[criteria.Criterion]  # their senior national team, if they were capped
+    caps: Optional[int]
     managers: List[criteria.Held]
     teammates: List[PlayersSlimSchema]
 
@@ -51,6 +54,10 @@ async def get_profile(player_id: int, session: Session = Depends(create_session)
     return ProfileSchema(
         player=PlayerSchema(**player.to_dict()),
         titles=await criteria.held_by(session, player_id, "title"),
+        awards=await criteria.held_by(session, player_id, "award"),
+        national=next(iter(await criteria.resolve(session, [("national", player.national_team)])), None)
+        if player.national_team and player.caps else None,
+        caps=player.caps if player.national_team else None,
         managers=await criteria.held_by(session, player_id, "manager"),
         teammates=[PlayersSlimSchema(**p.to_dict()) for p in await teammates.best_known_teammates(session, player_id, 24)],
     )

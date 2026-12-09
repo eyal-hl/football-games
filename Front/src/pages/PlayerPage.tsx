@@ -15,7 +15,17 @@ const season = (y: number) => `${y}/${String((y + 1) % 100).padStart(2, '0')}`;
 const seasons = (years: number[]) =>
   years.length > 4 ? `${season(years[0])} to ${season(years[years.length - 1])}` : years.map(season).join(', ');
 
-const HeldList = ({ title, items, empty }: { title: string; items: Held[]; empty: string }) => (
+const HeldList = ({
+  title,
+  items,
+  empty,
+  showYears = true,
+}: {
+  title: string;
+  items: Held[];
+  empty: string;
+  showYears?: boolean;
+}) => (
   <section className={css.section}>
     <h2 className={css.heading}>{title}</h2>
     {items.length === 0 ? (
@@ -27,7 +37,7 @@ const HeldList = ({ title, items, empty }: { title: string; items: Held[]; empty
             <CriterionBadge criterion={h.criterion} />
             <span className={css.count}>
               {h.years.length > 1 && <strong>×{h.years.length} </strong>}
-              {seasons(h.years)}
+              {showYears && seasons(h.years)}
             </span>
           </li>
         ))}
@@ -61,16 +71,21 @@ const PlayerPage = () => {
   if (load.state === 'missing') return <p className={css.page}>No player with that id.</p>;
   if (load.state === 'error') return <p className={css.page}>Couldn't load this player. Try again in a moment.</p>;
 
-  const { player, titles, managers, teammates } = load.profile;
+  const { player, titles, awards, managers, teammates, national, caps } = load.profile;
   const born = player.birth_date && new Date(player.birth_date).getFullYear();
+  const country = national ? `${national.name}, ${caps} ${caps === 1 ? 'cap' : 'caps'}` : player.nationality;
   return (
     <div className={css.page}>
-      <p className={css.facts}>{[player.nationality, born && `born ${born}`].filter(Boolean).join(' · ')}</p>
+      <p className={css.facts}>
+        {national?.image && <img src={national.image} alt="" className={css.flag} />}
+        {[country, born && `born ${born}`].filter(Boolean).join(' · ')}
+      </p>
       <div className={css.columns}>
         <div className={css.card}>
           <PlayerCareer player={player} profileLink={false} />
         </div>
         <div className={css.side}>
+          {awards.length > 0 && <HeldList title="Awards" items={awards} empty="" showYears={false} />}
           <HeldList title="Titles" items={titles} empty="No titles we track." />
           <HeldList title="Played under" items={managers} empty="None of the managers we track." />
         </div>
