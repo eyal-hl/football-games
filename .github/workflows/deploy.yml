@@ -58,13 +58,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Build the image
-        run: docker build -t "$IMAGE" .
+        run: docker build --build-arg COMMIT=${{ github.sha }} -t "$IMAGE" .
       - name: Smoke-test the image
         run: |
           docker run -d --name app -p 8080:8080 "$IMAGE"
           for i in $(seq 1 30); do curl -sf localhost:8080/players/search?name=messi >/dev/null && break; sleep 1; done
           curl -sf "localhost:8080/players/search?name=messi" | grep -q player_id
           curl -sf localhost:8080/chain | grep -q '<div id="root">'
+          curl -sf localhost:8080/health | tee -a "$GITHUB_STEP_SUMMARY" | grep -q '"commit":"${{ github.sha }}"'
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}

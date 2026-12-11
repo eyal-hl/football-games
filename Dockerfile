@@ -15,6 +15,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY Back/ ./
 COPY --from=front /app/Front/dist /app/Front/dist
 COPY db.db /app/db.db
+# The commit this image was built from, for /health (deploy.yml passes it).
+ARG COMMIT=""
+ENV FOOTBALL_COMMIT=$COMMIT
 # Cloud Run sets PORT; 8080 is its default.
 ENV PORT=8080
 CMD exec uvicorn main:app --host 0.0.0.0 --port $PORT

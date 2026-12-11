@@ -20,6 +20,7 @@ from routers import (
     games,
     specials,
     share,
+    health,
 )
 
 app = FastAPI(
@@ -49,6 +50,7 @@ app.include_router(teams.router)
 app.include_router(specials.router)
 app.include_router(games.router)
 app.include_router(share.router)
+app.include_router(health.router)
 
 @app.get("/{full_path:path}", include_in_schema=False)
 async def frontend(full_path: str, request: Request):
