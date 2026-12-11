@@ -5,6 +5,8 @@ from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 from guard import ALLOWED_ORIGINS, Guard
+import error_reports
+import logs
 
 from const import (
     FRONT_DIST,
@@ -22,6 +24,9 @@ from routers import (
     share,
     health,
 )
+
+logs.setup()
+error_reports.setup()
 
 app = FastAPI(
     title=OPEN_API_TITLE,
@@ -41,6 +46,7 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+app.add_middleware(logs.RequestLog)  # outermost, so refused (403, 429) requests are logged too
 
 
 app.include_router(leagues.router)

@@ -78,7 +78,7 @@ jobs:
       - name: Deploy to Cloud Run
         run: |
           gcloud run deploy football-explorer --image "$IMAGE" --region ${{ vars.GCP_REGION }} \
-            --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --quiet             --set-env-vars FOOTBALL_SITE=https://eyal-hl.github.io/${{ github.event.repository.name }}
+            --allow-unauthenticated --memory 1Gi --cpu 1 --min-instances 0 --max-instances 1 --quiet             --set-env-vars FOOTBALL_SITE=https://eyal-hl.github.io/${{ github.event.repository.name }},FOOTBALL_GCP_PROJECT=${{ vars.GCP_PROJECT }},SENTRY_DSN=${{ vars.SENTRY_DSN_API }}
       - id: url
         run: |
           URL=$(gcloud run services describe football-explorer --region ${{ vars.GCP_REGION }} --format 'value(status.url)')
@@ -109,6 +109,8 @@ jobs:
           VITE_BASE: /${{ github.event.repository.name }}/
           VITE_API_BASE: ${{ needs.deploy.outputs.url }}
           VITE_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }} # page views, once the repo variable is set
+          VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN_SITE }} # crash reports, once the repo variable is set
+          VITE_COMMIT: ${{ github.sha }}
         run: |
           npm ci && npm run build
           cp dist/index.html dist/404.html # client-side routes: Pages serves 404.html for unknown paths
