@@ -5,11 +5,12 @@ and polite fetching in fetch.py. Every step is resumable or safe to re-run.
 """
 import argparse
 import sqlite3
+import sys
 from datetime import datetime
 
 import steps
 from const import DB_PATH
-from fetch import Fetcher
+from fetch import Blocked, Fetcher
 from store import Store
 
 STEPS = {
@@ -23,6 +24,9 @@ STEPS = {
     "refresh-values": steps.refresh_values,  # peak values again for active Players, once a month
     "honours": steps.honours,  # titles and awards of title winners and the best known (about 9 hours)
 }
+
+# A run where more than this share of pages was refused publishes nothing (see .github/workflows/refresh-data.yml).
+MAX_REFUSED_SHARE = 0.05
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -38,12 +42,19 @@ if __name__ == "__main__":
     if args.add_league:
         store.add_league(*args.add_league)
     start_time = datetime.now()
-    for step in args.steps:
-        print(f"===== {step} =====")
-        if step in ("market-values", "honours"):
-            STEPS[step](fetch, store, hours=args.hours)
-        else:
-            STEPS[step](fetch, store)
+    try:
+        for step in args.steps:
+            print(f"===== {step} =====")
+            if step in ("market-values", "honours"):
+                STEPS[step](fetch, store, hours=args.hours)
+            else:
+                STEPS[step](fetch, store)
+    except Blocked as e:
+        store.commit()
+        conn.close()
+        sys.exit(f"Blocked by Transfermarkt: {e}")
     store.update_fame()
-    print("Finished in " + str(datetime.now() - start_time))
+    print(f"Finished in {datetime.now() - start_time}: {fetch.pages} pages, {fetch.refused} refused")
     conn.close()
+    if fetch.pages >= 50 and fetch.refused_share() > MAX_REFUSED_SHARE:
+        sys.exit(f"{fetch.refused_share():.0%} of pages were refused (more than {MAX_REFUSED_SHARE:.0%})")

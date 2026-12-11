@@ -12,6 +12,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      data_tag:
+        description: "Data Release to deploy (data-YYYY-MM-DD-HHMM); empty for the latest"
+        required: false
+        default: ""
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -53,19 +58,23 @@ jobs:
       IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT }}/football/explorer:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch the latest data
-        run: python scripts/db_release.py fetch
+      - name: Fetch the data
+        run: python scripts/db_release.py fetch ${DATA_TAG:+--tag "$DATA_TAG"}
         env:
           GH_TOKEN: ${{ github.token }}
+          DATA_TAG: ${{ inputs.data_tag }} # set by the weekly refresh: exactly the Release it published
       - name: Build the image
         run: docker build --build-arg COMMIT=${{ github.sha }} -t "$IMAGE" .
       - name: Smoke-test the image
+        env:
+          DATA_TAG: ${{ inputs.data_tag }}
         run: |
           docker run -d --name app -p 8080:8080 "$IMAGE"
           for i in $(seq 1 30); do curl -sf localhost:8080/players/search?name=messi >/dev/null && break; sleep 1; done
           curl -sf "localhost:8080/players/search?name=messi" | grep -q player_id
           curl -sf localhost:8080/chain | grep -q '<div id="root">'
           curl -sf localhost:8080/health | tee -a "$GITHUB_STEP_SUMMARY" | grep -q '"commit":"${{ github.sha }}"'
+          if [ -n "$DATA_TAG" ]; then curl -sf localhost:8080/health | grep -q "\"data_release\":\"$DATA_TAG\""; fi
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}

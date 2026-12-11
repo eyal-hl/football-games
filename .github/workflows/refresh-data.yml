@@ -7,6 +7,11 @@
 # values again for the top 2,000 active Players (monthly), and values for Players who have none yet
 # (up to 2 hours a run; the rest next week), and the achievements pages of new title winners (the same).
 # Run it by hand from Actions > Refresh data > Run workflow.
+#
+# It publishes only what passes its checks (ADR 0006): the scrape stops if Transfermarkt blocks it, the new
+# file must keep every known fact and shrink nowhere (scraper/checks.py), the API must answer real questions
+# on it (scripts/api_smoke.py), and publish refuses if another run published since this one fetched. Any
+# failure publishes nothing, the site keeps the last good data, and an issue is opened.
 name: Refresh data
 
 on:
@@ -21,6 +26,7 @@ concurrency:
 permissions:
   contents: write # publish the data Release
   actions: write # start the Deploy workflow
+  issues: write # report a failed run
 
 jobs:
   refresh:
@@ -33,7 +39,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r scraper/requirements.txt
+      - run: pip install -r scraper/requirements.txt -r Back/requirements.txt
 
       - name: Fetch the latest data
         run: python scripts/db_release.py fetch
@@ -45,13 +51,18 @@ jobs:
         working-directory: scraper
         run: python -u main.py league-seasons refresh-squads missing-squads specials refresh-values market-values honours --hours 2
 
+      - name: Check the new data
+        run: |
+          python scripts/db_release.py check
+          python scripts/api_smoke.py
+
       - name: Publish if anything was added
         id: publish
         run: |
           AFTER=$(python scripts/db_release.py count)
           echo "Memberships/Team-Seasons/Specials/Players/values: $BEFORE -> $AFTER"
           if [ "$AFTER" != "$BEFORE" ]; then
-            python scripts/db_release.py publish
+            python scripts/db_release.py publish | tee -a "$GITHUB_STEP_SUMMARY"  # also writes tag= to the output
             echo "published=true" >> "$GITHUB_OUTPUT"
           else
             echo "Nothing new; no Release."
@@ -59,4 +70,11 @@ jobs:
 
       - name: Redeploy with the new data
         if: steps.publish.outputs.published == 'true'
-        run: gh workflow run deploy.yml --ref main
+        run: gh workflow run deploy.yml --ref main -f data_tag=${{ steps.publish.outputs.tag }}
+
+      - name: Report a failed run
+        if: failure()
+        run: |
+          gh issue create --title "Data refresh failed ($(date -u +%Y-%m-%d))" --body "Nothing was published; the site keeps the last good data. The next run starts again from the latest Release.
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

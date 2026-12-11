@@ -20,4 +20,7 @@ Before the job runs unwatched, it gets three things:
 
 - Pipeline orchestration is tied to GitHub, which already hosts the code and the data.
 - Rollback is moving Cloud Run traffic to the previous revision, or deploying an older data tag.
-- Until the single-writer check exists, don't scrape locally while the weekly run is scheduled.
+- A publish from a PC is checked the same way. A file that was never fetched or published since stamping
+  began carries no Release, so its first publish needs `--force` (or a fresh `fetch` to scrape on top of).
+- Transfermarkt refusing 5 pages in a row (403, 429, 503, no connection) stops the run as blocked; more than
+  5% refused pages fails it. A page that doesn't exist (404) is neither.
